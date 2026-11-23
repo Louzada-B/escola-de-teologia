@@ -40,7 +40,10 @@ function StarRating({ value, onChange, label }: { value: number; onChange: (v: n
 }
 
 export default function EvaluationPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // Admin vê o formulário antes da data de liberação, só pra pré-visualizar.
+  // O envio fica desativado nesse modo pra não gravar avaliação de teste.
+  const isPreview = profile?.role === "admin";
   const { selectedCohort } = useCohort();
   const [loading, setLoading] = useState(true);
   const [submitted, setSubmitted] = useState(false);
@@ -94,7 +97,7 @@ export default function EvaluationPage() {
   }, [selectedCohort, user?.id]);
 
   const handleSubmit = async () => {
-    if (!user?.id || !selectedCohort) return;
+    if (!user?.id || !selectedCohort || isPreview) return;
     if (overallRating === 0 || professorsRating === 0 || !likedMost.trim() || !improvements.trim() || !wouldRecommend) {
       toast.error("Por favor, preencha todos os campos obrigatórios.");
       return;
@@ -130,7 +133,7 @@ export default function EvaluationPage() {
     );
   }
 
-  if (!isNearEnd) {
+  if (!isNearEnd && !isPreview) {
     return (
       <div className="page-container">
         <div className="max-w-lg mx-auto text-center space-y-4 py-16">
@@ -144,7 +147,7 @@ export default function EvaluationPage() {
     );
   }
 
-  if (submitted) {
+  if (submitted && !isPreview) {
     return (
       <div className="page-container">
         <div className="max-w-lg mx-auto text-center space-y-4 py-16">
@@ -161,6 +164,15 @@ export default function EvaluationPage() {
   return (
     <div className="page-container">
       <div className="max-w-2xl mx-auto space-y-6">
+        {isPreview && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-sm">
+            <strong>Pré-visualização (só admin).</strong>{" "}
+            {isNearEnd
+              ? "A avaliação já está liberada para os alunos."
+              : "Os alunos só veem este formulário a partir da última aula, até lá veem o cadeado."}{" "}
+            O envio está desativado aqui.
+          </div>
+        )}
         <div>
           <h1 className="section-title">Avaliação do Curso</h1>
           <p className="text-muted-foreground text-sm mt-1">
@@ -233,8 +245,8 @@ export default function EvaluationPage() {
               />
             </div>
 
-            <Button onClick={handleSubmit} disabled={submitting} className="w-full">
-              {submitting ? "Enviando..." : "Enviar Avaliação"}
+            <Button onClick={handleSubmit} disabled={submitting || isPreview} className="w-full">
+              {isPreview ? "Envio desativado na pré-visualização" : submitting ? "Enviando..." : "Enviar Avaliação"}
             </Button>
           </CardContent>
         </Card>
