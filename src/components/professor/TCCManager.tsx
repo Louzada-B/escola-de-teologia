@@ -73,8 +73,22 @@ export default function TCCManager({ userId }: { userId: string }) {
       if (selectedCohort) query = query.eq("cohort_id", selectedCohort.id);
       const { data: subs } = await query.order("created_at", { ascending: false });
       
+      // Histórico de avaliações/reenvios (se a tabela ainda não existir, segue sem ele)
+      const histUserIds = [...new Set((subs || []).map((s: any) => s.user_id))] as string[];
+      let historyRows: any[] = [];
+      if (histUserIds.length > 0) {
+        const { data: hist, error: histError } = await (supabase.from("tcc_submission_history" as any) as any)
+          .select("*")
+          .in("user_id", histUserIds)
+          .order("created_at", { ascending: true });
+        if (!histError) historyRows = hist || [];
+      }
+
       // Fetch profiles and cohorts separately
-      const userIds = [...new Set((subs || []).flatMap((s: any) => [s.user_id, s.reviewed_by]).filter(Boolean))] as string[];
+      const userIds = [...new Set([
+        ...(subs || []).flatMap((s: any) => [s.user_id, s.reviewed_by]),
+        ...historyRows.map((h: any) => h.actor_id),
+      ].filter(Boolean))] as string[];
       const cohortIds = [...new Set((subs || []).map((s: any) => s.cohort_id))];
       
       const { data: profiles } = userIds.length > 0 
@@ -92,6 +106,9 @@ export default function TCCManager({ userId }: { userId: string }) {
         profiles: profileMap[s.user_id] || null,
         cohorts: cohortMap[s.cohort_id] || null,
         reviewer: s.reviewed_by ? profileMap[s.reviewed_by] || null : null,
+        history: historyRows
+          .filter((h: any) => h.user_id === s.user_id)
+          .map((h: any) => ({ ...h, actor: h.actor_id ? profileMap[h.actor_id] || null : null })),
       }));
       
       setSubmissions(enriched);

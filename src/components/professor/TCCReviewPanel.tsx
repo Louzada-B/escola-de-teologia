@@ -17,6 +17,18 @@ import { Download, ExternalLink, CheckCircle, XCircle, Clock, ChevronLeft, Chevr
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
+export interface HistoryEvent {
+  id: string;
+  created_at: string;
+  event: string; // 'resubmitted' | 'reviewed'
+  status_from: string | null;
+  status_to: string | null;
+  feedback: string | null;
+  reviewed_at: string | null;
+  file_name: string | null;
+  actor?: { full_name: string | null; email: string } | null;
+}
+
 export interface ReviewSubmission {
   id: string;
   user_id: string;
@@ -31,9 +43,14 @@ export interface ReviewSubmission {
   profiles?: { full_name: string | null; email: string } | null;
   reviewer?: { full_name: string | null; email: string } | null;
   cohorts?: { name: string } | null;
+  history?: HistoryEvent[];
 }
 
-type Filter = "all" | "pending" | "approved" | "rejected";
+type Filter = "all" | "pending" | "resubmitted" | "approved" | "rejected";
+
+// Reenvio depois de reprovação: o aluno já foi avaliado antes e mandou outro arquivo.
+const rejectedResubmissions = (s: ReviewSubmission) =>
+  (s.history || []).filter((h) => (h.event === "resubmitted" || h.event === "deleted") && h.status_from === "rejected");
 
 const nameOf = (s: ReviewSubmission) => s.profiles?.full_name?.trim() || s.profiles?.email || "Aluno desconhecido";
 const normalize = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -74,6 +91,7 @@ export default function TCCReviewPanel({
   const counts = useMemo(() => ({
     all: sorted.length,
     pending: sorted.filter((s) => s.status !== "approved" && s.status !== "rejected").length,
+    resubmitted: sorted.filter((s) => s.status !== "approved" && s.status !== "rejected" && rejectedResubmissions(s).length > 0).length,
     approved: sorted.filter((s) => s.status === "approved").length,
     rejected: sorted.filter((s) => s.status === "rejected").length,
   }), [sorted]);
@@ -82,7 +100,9 @@ export default function TCCReviewPanel({
     const q = normalize(search.trim());
     return sorted.filter((s) => {
       const st = s.status === "approved" ? "approved" : s.status === "rejected" ? "rejected" : "pending";
-      if (filter !== "all" && st !== filter) return false;
+      if (filter === "resubmitted") {
+        if (st !== "pending" || rejectedResubmissions(s).length === 0) return false;
+      } else if (filter !== "all" && st !== filter) return false;
       if (!q) return true;
       return normalize(nameOf(s)).includes(q) || normalize(s.profiles?.email || "").includes(q);
     });
@@ -189,6 +209,7 @@ export default function TCCReviewPanel({
   const filterButtons: { key: Filter; label: string }[] = [
     { key: "all", label: "Todos" },
     { key: "pending", label: "Pendentes" },
+    { key: "resubmitted", label: "Reenvios" },
     { key: "approved", label: "Aprovados" },
     { key: "rejected", label: "Reprovados" },
   ];
@@ -241,6 +262,11 @@ export default function TCCReviewPanel({
                     >
                       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot(s.status)}`} aria-hidden />
                       <span className="truncate">{nameOf(s)}</span>
+                      {rejectedResubmissions(s).length > 0 && (
+                        <span className="ml-auto shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800" title="Reenviado após reprovação">
+                          {rejectedResubmissions(s).length + 1}º envio
+                        </span>
+                      )}
                     </button>
                   ))
                 )}
@@ -286,6 +312,15 @@ export default function TCCReviewPanel({
                       {statusBadge(current.status)}
                     </div>
 
+                    {rejectedResubmissions(current).length > 0 && (
+                      <div className="rounded-md border border-amber-400/60 bg-amber-50 p-3 text-sm text-amber-900">
+                        <p className="font-semibold">
+                          Reenvio: este é o {rejectedResubmissions(current).length + 1}º envio deste aluno.
+                        </p>
+                        <p className="text-xs">Ele já foi reprovado antes. Veja o histórico abaixo para conferir se o feedback anterior foi atendido.</p>
+                      </div>
+                    )}
+
                     {!isPending && (
                       <p className="text-xs text-muted-foreground">
                         {current.status === "approved" ? "Aprovado" : "Reprovado"}
@@ -303,6 +338,48 @@ export default function TCCReviewPanel({
                         <Download className="w-3 h-3" /> Baixar
                       </Button>
                     </div>
+
+                    {(current.history || []).length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">Histórico deste aluno</p>
+                        <ol className="space-y-2 border-l-2 pl-3">
+                          {(current.history || []).map((h) => {
+                            if (h.event === "deleted") {
+                              return (
+                                <li key={h.id} className="text-xs">
+                                  O envio ({h.file_name || "arquivo"}) foi excluído em {format(new Date(h.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+                                  {h.status_from === "rejected" ? <span className="block text-muted-foreground">Estava reprovado{h.feedback ? <>: “{h.feedback}”</> : "."}</span> : null}
+                                </li>
+                              );
+                            }
+                            const who = h.actor ? h.actor.full_name || h.actor.email : "—";
+                            const when = format(new Date(h.reviewed_at && h.event === "resubmitted" ? h.reviewed_at : h.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
+                            if (h.event === "resubmitted") {
+                              const evaluated = h.status_from === "approved" || h.status_from === "rejected";
+                              return (
+                                <li key={h.id} className="text-xs">
+                                  {evaluated ? (
+                                    <>
+                                      <span className="font-medium">{h.status_from === "rejected" ? "Reprovado" : "Aprovado"}</span> por {who} em {when}
+                                      {h.feedback ? <span className="block text-muted-foreground">Feedback: “{h.feedback}”</span> : <span className="block text-muted-foreground">Sem feedback.</span>}
+                                      <span className="block text-muted-foreground">Depois o aluno enviou outro arquivo em {format(new Date(h.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}.</span>
+                                    </>
+                                  ) : (
+                                    <>O aluno trocou o arquivo antes de ser avaliado, em {format(new Date(h.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}.</>
+                                  )}
+                                </li>
+                              );
+                            }
+                            return (
+                              <li key={h.id} className="text-xs">
+                                <span className="font-medium">{h.status_to === "approved" ? "Aprovado" : h.status_to === "rejected" ? "Reprovado" : "Voltou para pendente"}</span> por {who} em {when}
+                                {h.status_from && h.status_from !== "pending" ? <span className="text-muted-foreground"> (antes: {h.status_from === "approved" ? "aprovado" : "reprovado"})</span> : null}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+                    )}
 
                     <div>
                       <Label className="text-sm">
