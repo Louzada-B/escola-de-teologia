@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { Download, CheckCircle, XCircle, Clock, Upload, Save, FileText, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import TCCReviewPanel from "./TCCReviewPanel";
 
 interface TCCSettings {
   id?: string;
@@ -50,8 +51,9 @@ export default function TCCManager({ userId }: { userId: string }) {
 
   useEffect(() => { fetchAll(); }, [selectedCohort]);
 
-  const fetchAll = async () => {
-    setLoading(true);
+  // silent=true recarrega os dados sem trocar a tela por "Carregando..." (mantém seleção e busca).
+  const fetchAll = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const { data: s } = await supabase.from("tcc_settings").select("*").limit(1).maybeSingle();
       if (s) {
@@ -72,7 +74,7 @@ export default function TCCManager({ userId }: { userId: string }) {
       const { data: subs } = await query.order("created_at", { ascending: false });
       
       // Fetch profiles and cohorts separately
-      const userIds = [...new Set((subs || []).map((s: any) => s.user_id))];
+      const userIds = [...new Set((subs || []).flatMap((s: any) => [s.user_id, s.reviewed_by]).filter(Boolean))] as string[];
       const cohortIds = [...new Set((subs || []).map((s: any) => s.cohort_id))];
       
       const { data: profiles } = userIds.length > 0 
@@ -89,6 +91,7 @@ export default function TCCManager({ userId }: { userId: string }) {
         ...s,
         profiles: profileMap[s.user_id] || null,
         cohorts: cohortMap[s.cohort_id] || null,
+        reviewer: s.reviewed_by ? profileMap[s.reviewed_by] || null : null,
       }));
       
       setSubmissions(enriched);
@@ -151,35 +154,6 @@ export default function TCCManager({ userId }: { userId: string }) {
       toast({ title: "Erro ao enviar modelo", description: err.message, variant: "destructive" });
     } finally {
       setUploadingTemplate(false);
-    }
-  };
-
-  const handleReview = async (id: string, status: "approved" | "rejected") => {
-    try {
-      const { error } = await supabase.from("tcc_submissions").update({
-        status,
-        feedback: feedbackMap[id] || null,
-        reviewed_by: userId,
-        reviewed_at: new Date().toISOString(),
-      }).eq("id", id);
-      if (error) throw error;
-      toast({ title: status === "approved" ? "TCC aprovado!" : "TCC reprovado." });
-      fetchAll();
-    } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
-    }
-  };
-
-  const handleDelete = async (sub: Submission) => {
-    if (!confirm("Tem certeza que deseja excluir este TCC?")) return;
-    try {
-      await supabase.storage.from("course-files").remove([sub.file_path]);
-      const { error } = await supabase.from("tcc_submissions").delete().eq("id", sub.id);
-      if (error) throw error;
-      toast({ title: "TCC excluído." });
-      fetchAll();
-    } catch (err: any) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
     }
   };
 
@@ -254,64 +228,12 @@ export default function TCCManager({ userId }: { userId: string }) {
       </Card>
 
       {/* Submissions */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">
-            TCCs Enviados {selectedCohort && `— ${selectedCohort.name}`}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {submissions.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Nenhum TCC enviado ainda.</p>
-          ) : (
-            <div className="space-y-4">
-              {submissions.map(sub => (
-                <div key={sub.id} className="p-4 rounded-lg border bg-muted/30 space-y-3">
-                  <div className="flex items-start justify-between flex-wrap gap-2">
-                    <div>
-                      <p className="font-medium text-sm">
-                        {(sub as any).profiles?.full_name || (sub as any).profiles?.email || "Aluno desconhecido"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Turma: {(sub as any).cohorts?.name || "—"} · Enviado em {format(new Date(sub.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {statusBadge(sub.status)}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Button size="sm" variant="outline" onClick={() => downloadFile(sub.file_path)} className="gap-1">
-                      <Download className="w-3 h-3" /> {sub.file_name}
-                    </Button>
-                    <Button size="sm" variant="default" onClick={() => handleReview(sub.id, "approved")} className="gap-1 bg-green-600 hover:bg-green-700">
-                      <CheckCircle className="w-3 h-3" /> Aprovar
-                    </Button>
-                    <Button size="sm" variant="destructive" onClick={() => handleReview(sub.id, "rejected")} className="gap-1">
-                      <XCircle className="w-3 h-3" /> Reprovar
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => handleDelete(sub)} className="text-destructive">
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                  </div>
-
-                  <div>
-                    <Label className="text-xs">Feedback (opcional)</Label>
-                    <Textarea
-                      rows={2}
-                      value={feedbackMap[sub.id] || ""}
-                      onChange={e => setFeedbackMap(prev => ({ ...prev, [sub.id]: e.target.value }))}
-                      placeholder="Escreva um feedback para o aluno..."
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <TCCReviewPanel
+        submissions={submissions as any}
+        userId={userId}
+        cohortName={selectedCohort?.name}
+        onChanged={() => fetchAll(true)}
+      />
     </div>
   );
 }
