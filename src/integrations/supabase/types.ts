@@ -59,6 +59,48 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_attempts: {
+        Row: {
+          accuracy_meters: number | null
+          client_time: string | null
+          cohort_id: string | null
+          created_at: string
+          distance_meters: number | null
+          error_message: string | null
+          id: string
+          lesson_id: string | null
+          outcome: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          accuracy_meters?: number | null
+          client_time?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          distance_meters?: number | null
+          error_message?: string | null
+          id?: string
+          lesson_id?: string | null
+          outcome: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          accuracy_meters?: number | null
+          client_time?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          distance_meters?: number | null
+          error_message?: string | null
+          id?: string
+          lesson_id?: string | null
+          outcome?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       attendance_records: {
         Row: {
           checked_in_at: string

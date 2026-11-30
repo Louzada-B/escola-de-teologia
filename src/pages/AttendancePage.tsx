@@ -90,15 +90,43 @@ export default function AttendancePage() {
     return nowMins >= openMins && nowMins <= closeMins;
   };
 
+  // Registra o resultado de cada tentativa (sucesso ou falha) para diagnóstico.
+  // Fire-and-forget: nunca bloqueia nem quebra o fluxo de presença.
+  const logAttempt = (
+    lessonId: string,
+    outcome: string,
+    extra: { error_message?: string; distance_meters?: number; accuracy_meters?: number } = {},
+  ) => {
+    if (!user) return;
+    try {
+      void supabase
+        .from("attendance_attempts")
+        .insert({
+          user_id: user.id,
+          lesson_id: lessonId,
+          cohort_id: selectedCohort?.id ?? null,
+          outcome,
+          client_time: new Date().toISOString(),
+          user_agent: navigator.userAgent.slice(0, 300),
+          ...extra,
+        })
+        .then(() => undefined, () => undefined);
+    } catch {
+      /* ignora */
+    }
+  };
+
   const handleCheckIn = async (lessonId: string, lesson?: any) => {
     const gpsRequired = selectedCohort?.gps_obrigatorio === true;
 
     if (gpsRequired && !settings) {
+      logAttempt(lessonId, "no_settings");
       toast({ title: "Erro", description: "Local da aula não configurado pelo professor.", variant: "destructive" });
       return;
     }
 
     if (lesson && !isLessonOpen(lesson)) {
+      logAttempt(lessonId, "outside_window");
       const st = lesson.start_time ? lesson.start_time.slice(0, 5) : null;
       const et = lesson.end_time   ? lesson.end_time.slice(0, 5)   : null;
       toast({
@@ -124,11 +152,14 @@ export default function AttendancePage() {
       });
       if (error) {
         if (error.code === "23505") {
+          logAttempt(lessonId, "duplicate");
           toast({ title: "Aviso", description: "Presença já registrada para esta aula." });
         } else {
+          logAttempt(lessonId, "server_error", { error_message: `${error.code ?? ""} ${error.message}`.slice(0, 300) });
           toast({ title: "Erro", description: error.message, variant: "destructive" });
         }
       } else {
+        logAttempt(lessonId, "success");
         setCheckedIn((prev) => new Set(prev).add(lessonId));
         const allLessons = [...(todayLessons || []), ...(pastLessons || [])];
         const foundLesson = allLessons.find((l: any) => l.id === lessonId);
@@ -143,6 +174,7 @@ export default function AttendancePage() {
     }
 
     if (!navigator.geolocation) {
+      logAttempt(lessonId, "gps_unsupported");
       toast({ title: "Erro", description: "Seu navegador não suporta geolocalização.", variant: "destructive" });
       setGpsLoading(null);
       return;
@@ -154,6 +186,10 @@ export default function AttendancePage() {
         const distance = getDistanceMeters(latitude, longitude, settings.latitude, settings.longitude);
 
         if (distance > settings.radius_meters) {
+          logAttempt(lessonId, "out_of_radius", {
+            distance_meters: Math.round(distance),
+            accuracy_meters: Math.round(position.coords.accuracy),
+          });
           toast({
             title: "Fora do local",
             description: `Você está a ${Math.round(distance)}m do local da aula. Máximo permitido: ${settings.radius_meters}m.`,
@@ -172,11 +208,14 @@ export default function AttendancePage() {
 
         if (error) {
           if (error.code === "23505") {
+            logAttempt(lessonId, "duplicate", { accuracy_meters: Math.round(position.coords.accuracy) });
             toast({ title: "Aviso", description: "Presença já registrada para esta aula." });
           } else {
+            logAttempt(lessonId, "server_error", { error_message: `${error.code ?? ""} ${error.message}`.slice(0, 300) });
             toast({ title: "Erro", description: error.message, variant: "destructive" });
           }
         } else {
+          logAttempt(lessonId, "success", { accuracy_meters: Math.round(position.coords.accuracy) });
           setCheckedIn((prev) => new Set(prev).add(lessonId));
           const allLessons = [...(todayLessons || []), ...(pastLessons || [])];
           const lesson = allLessons.find((l: any) => l.id === lessonId);
@@ -191,6 +230,11 @@ export default function AttendancePage() {
       (err) => {
         const isPermissionDenied = err.code === 1;
         const isPositionUnavailable = err.code === 2;
+        logAttempt(
+          lessonId,
+          isPermissionDenied ? "gps_denied" : isPositionUnavailable ? "gps_unavailable" : "gps_timeout",
+          { error_message: (err.message || "").slice(0, 300) },
+        );
         toast({
           title: "Localização indisponível",
           description: isPermissionDenied
