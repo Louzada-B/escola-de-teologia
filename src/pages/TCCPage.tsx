@@ -179,11 +179,14 @@ export default function TCCPage() {
       // O registro no banco é atualizado ANTES de apagar o arquivo antigo:
       // se algo falhar aqui, o aluno continua com o envio anterior intacto.
       if (submission) {
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from("tcc_submissions")
           .update({ file_path: path, file_name: file.name, status: "pending", feedback: null, reviewed_by: null, reviewed_at: null, updated_at: new Date().toISOString() })
-          .eq("id", submission.id);
+          .eq("id", submission.id)
+          .select("id");
         if (error) throw error;
+        // Sem erro mas nenhuma linha alterada = o TCC já foi avaliado (outra aba/tela antiga).
+        if (!updated || updated.length === 0) throw new Error("__locked__");
       } else {
         const { error } = await supabase
           .from("tcc_submissions")
@@ -206,10 +209,15 @@ export default function TCCPage() {
         void supabase.storage.from("course-files").remove([path]).then(() => undefined, () => undefined);
       }
       log("error", attemptId, { code: err?.code ?? err?.statusCode, message: err?.message });
-      setErrorNotice(
-        friendlyError({ code: err?.code ?? err?.statusCode, message: err?.message }) +
-          (submission ? " O seu envio anterior continua salvo." : "")
-      );
+      if (err?.message === "__locked__") {
+        setErrorNotice("O seu TCC já foi avaliado e não pode mais ser alterado. Atualize a página para ver o resultado. O envio anterior continua salvo.");
+        void fetchData();
+      } else {
+        setErrorNotice(
+          friendlyError({ code: err?.code ?? err?.statusCode, message: err?.message }) +
+            (submission ? " O seu envio anterior continua salvo." : "")
+        );
+      }
     } finally {
       setUploading(false);
     }
@@ -224,8 +232,9 @@ export default function TCCPage() {
     setErrorNotice(null);
     setSuccessNotice(null);
     try {
-      const { error } = await supabase.from("tcc_submissions").delete().eq("id", submission.id);
+      const { data: removed, error } = await supabase.from("tcc_submissions").delete().eq("id", submission.id).select("id");
       if (error) throw error;
+      if (!removed || removed.length === 0) throw new Error("__locked__");
       void supabase.storage.from("course-files").remove([submission.file_path]).then(() => undefined, () => undefined);
       log("deleted", attemptId);
       setSubmission(null);
@@ -236,7 +245,12 @@ export default function TCCPage() {
     } catch (err: any) {
       log("delete_error", attemptId, { code: err?.code, message: err?.message });
       setShowDeleteConfirm(false);
-      setErrorNotice(friendlyError({ code: err?.code, message: err?.message }));
+      if (err?.message === "__locked__") {
+        setErrorNotice("O seu TCC já foi avaliado e não pode mais ser excluído. Atualize a página para ver o resultado.");
+        void fetchData();
+      } else {
+        setErrorNotice(friendlyError({ code: err?.code, message: err?.message }));
+      }
     } finally {
       setDeleting(false);
     }
