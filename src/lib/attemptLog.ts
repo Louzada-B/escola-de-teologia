@@ -115,7 +115,7 @@ export function friendlyError(error: { code?: string; message?: string } | null 
   if (error?.code === "PGRST301" || msg.includes("jwt") || error?.code === "401") {
     return "Sua sessão expirou. Seus dados NÃO foram salvos. Saia do portal, entre de novo e tente outra vez.";
   }
-  if (error?.code === "42501") {
+  if (error?.code === "42501" || error?.code === "403") {
     return "Sem permissão para salvar. Seus dados NÃO foram salvos. Saia do portal, entre de novo e tente outra vez; se persistir, fale com a coordenação.";
   }
   return `Não foi possível salvar (${error?.message || "erro desconhecido"}). Tente de novo e, se persistir, fale com a coordenação.`;
@@ -146,7 +146,7 @@ export function logAttendanceAttempt(params: {
 
 export function logActivityAttempt(params: {
   userId: string | undefined;
-  kind: "reading" | "quiz" | "view";
+  kind: "reading" | "quiz" | "view" | "tcc";
   refId?: string | null;
   cohortId?: string | null;
   attemptId?: string;
