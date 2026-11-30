@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
+import { logActivityAttempt } from '@/lib/logActivityAttempt';
 import { BookOpen, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 
 interface NextReading {
@@ -109,6 +110,15 @@ export default function ReadingPage() {
 
   const toggleConfirm = async () => {
     if (!next || !user) return;
+    const log = (outcome: string, err?: { code?: string; message: string }) =>
+      logActivityAttempt({
+        userId: user.id,
+        kind: 'reading',
+        refId: next.lessonId,
+        cohortId: selectedCohort?.id,
+        outcome,
+        errorMessage: err ? `${err.code ?? ''} ${err.message}` : null,
+      });
     setSaving(true);
     if (confirmed) {
       const { error } = await supabase
@@ -117,8 +127,10 @@ export default function ReadingPage() {
         .eq('lesson_id', next.lessonId)
         .eq('user_id', user.id);
       if (error) {
+        log('unconfirm_error', error);
         toast({ title: 'Erro', description: error.message, variant: 'destructive' });
       } else {
+        log('unconfirm');
         setConfirmed(false);
       }
     } else {
@@ -126,8 +138,10 @@ export default function ReadingPage() {
         .from('reading_confirmations')
         .insert({ lesson_id: next.lessonId, user_id: user.id });
       if (error) {
+        log(error.code === '23505' ? 'duplicate' : 'confirm_error', error);
         toast({ title: 'Erro', description: error.message, variant: 'destructive' });
       } else {
+        log('confirm');
         setConfirmed(true);
         toast({ title: 'Leitura confirmada!' });
       }

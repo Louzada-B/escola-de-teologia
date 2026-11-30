@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
+import { logActivityAttempt } from '@/lib/logActivityAttempt';
 
 interface MatchPair { left: string; right: string }
 
@@ -136,8 +137,10 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
     setSubmitting(false);
 
     if (error) {
+      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, outcome: error.code === '23505' ? 'duplicate' : 'server_error', errorMessage: `${error.code ?? ''} ${error.message}` });
       toast({ title: 'Erro', description: error.message, variant: 'destructive' });
     } else {
+      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, outcome: 'success' });
       toast({ title: 'Respostas enviadas!', description: 'Confira o gabarito abaixo.' });
       onSubmitted(quiz.id, questions, mergedAnswers);
       onOpenChange(false);
@@ -155,7 +158,7 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col gap-2">
-            <AlertDialogAction onClick={() => { setShowExitConfirm(false); onOpenChange(false); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Sair sem salvar</AlertDialogAction>
+            <AlertDialogAction onClick={() => { logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, outcome: 'exit_without_saving' }); setShowExitConfirm(false); onOpenChange(false); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Sair sem salvar</AlertDialogAction>
             <AlertDialogCancel onClick={() => setShowExitConfirm(false)}>Continuar respondendo</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>

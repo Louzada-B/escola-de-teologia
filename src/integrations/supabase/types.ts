@@ -59,6 +59,45 @@ export type Database = {
         }
         Relationships: []
       }
+      activity_attempts: {
+        Row: {
+          client_time: string | null
+          cohort_id: string | null
+          created_at: string
+          error_message: string | null
+          id: string
+          kind: string
+          outcome: string
+          ref_id: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          client_time?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          kind: string
+          outcome: string
+          ref_id?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          client_time?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          kind?: string
+          outcome?: string
+          ref_id?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       attendance_attempts: {
         Row: {
           accuracy_meters: number | null
