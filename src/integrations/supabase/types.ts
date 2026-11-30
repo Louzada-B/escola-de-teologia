@@ -61,6 +61,8 @@ export type Database = {
       }
       activity_attempts: {
         Row: {
+          app_version: string | null
+          attempt_id: string | null
           client_time: string | null
           cohort_id: string | null
           created_at: string
@@ -73,6 +75,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app_version?: string | null
+          attempt_id?: string | null
           client_time?: string | null
           cohort_id?: string | null
           created_at?: string
@@ -85,6 +89,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app_version?: string | null
+          attempt_id?: string | null
           client_time?: string | null
           cohort_id?: string | null
           created_at?: string
@@ -100,6 +106,8 @@ export type Database = {
       }
       attendance_attempts: {
         Row: {
+          app_version: string | null
+          attempt_id: string | null
           accuracy_meters: number | null
           client_time: string | null
           cohort_id: string | null
@@ -113,6 +121,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app_version?: string | null
+          attempt_id?: string | null
           accuracy_meters?: number | null
           client_time?: string | null
           cohort_id?: string | null
@@ -126,6 +136,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app_version?: string | null
+          attempt_id?: string | null
           accuracy_meters?: number | null
           client_time?: string | null
           cohort_id?: string | null

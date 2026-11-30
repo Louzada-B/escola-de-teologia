@@ -12,6 +12,7 @@ import { CheckCircle, Lock, Clock, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import QuizGabarito from '@/components/quiz/QuizGabarito';
 import QuizAnswerDialog from '@/components/quiz/QuizAnswerDialog';
+import { logActivityAttempt, flushAttemptQueue } from '@/lib/attemptLog';
 
 export default function QuizzesPage() {
   const { user, profile } = useAuth();
@@ -26,6 +27,12 @@ export default function QuizzesPage() {
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [showGabaritoId, setShowGabaritoId] = useState<string | null>(null);
   const [gabaritoDialogId, setGabaritoDialogId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user || !isStudent) return;
+    void flushAttemptQueue(user.id);
+    logActivityAttempt({ userId: user.id, kind: 'view', cohortId: selectedCohort?.id, outcome: 'quiz_page' });
+  }, [user?.id, isStudent]);
 
   useEffect(() => {
     async function load() {

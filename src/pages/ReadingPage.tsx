@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { logActivityAttempt } from '@/lib/logActivityAttempt';
+import ErrorNotice from '@/components/ErrorNotice';
+import { logActivityAttempt, flushAttemptQueue, friendlyError, newAttemptId } from '@/lib/attemptLog';
 import { BookOpen, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 
 interface NextReading {
@@ -33,6 +34,13 @@ export default function ReadingPage() {
   const [history, setHistory] = useState<HistoryReading[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    void flushAttemptQueue(user.id);
+    logActivityAttempt({ userId: user.id, kind: 'view', cohortId: selectedCohort?.id, outcome: 'reading_page' });
+  }, [user?.id]);
 
   useEffect(() => {
     load();
@@ -110,15 +118,19 @@ export default function ReadingPage() {
 
   const toggleConfirm = async () => {
     if (!next || !user) return;
+    setErrorNotice(null);
+    const attemptId = newAttemptId();
     const log = (outcome: string, err?: { code?: string; message: string }) =>
       logActivityAttempt({
         userId: user.id,
         kind: 'reading',
         refId: next.lessonId,
         cohortId: selectedCohort?.id,
+        attemptId,
         outcome,
         errorMessage: err ? `${err.code ?? ''} ${err.message}` : null,
       });
+    log('started');
     setSaving(true);
     if (confirmed) {
       const { error } = await supabase
@@ -128,6 +140,7 @@ export default function ReadingPage() {
         .eq('user_id', user.id);
       if (error) {
         log('unconfirm_error', error);
+        setErrorNotice(friendlyError(error));
         toast({ title: 'Erro', description: error.message, variant: 'destructive' });
       } else {
         log('unconfirm');
@@ -139,6 +152,7 @@ export default function ReadingPage() {
         .insert({ lesson_id: next.lessonId, user_id: user.id });
       if (error) {
         log(error.code === '23505' ? 'duplicate' : 'confirm_error', error);
+        setErrorNotice(friendlyError(error));
         toast({ title: 'Erro', description: error.message, variant: 'destructive' });
       } else {
         log('confirm');
@@ -167,6 +181,8 @@ export default function ReadingPage() {
   return (
     <div className="page-container max-w-lg space-y-6">
       <h1 className="section-title">Leitura</h1>
+
+      <ErrorNotice message={errorNotice} onClose={() => setErrorNotice(null)} />
 
       {!next ? (
         <Card className="card-academic">

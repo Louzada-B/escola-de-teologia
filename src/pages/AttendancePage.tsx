@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { MapPin, CheckCircle, Clock, AlertTriangle, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import ErrorNotice from "@/components/ErrorNotice";
+import { logAttendanceAttempt, logActivityAttempt, flushAttemptQueue, friendlyError, newAttemptId } from "@/lib/attemptLog";
 
 function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371000;
@@ -30,6 +32,14 @@ export default function AttendancePage() {
   const [gpsLoading, setGpsLoading] = useState<string | null>(null);
   const [successLesson, setSuccessLesson] = useState<{title: string; date: string} | null>(null);
   const [isWithinTime, setIsWithinTime] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const attemptIdRef = useRef<string>("");
+
+  useEffect(() => {
+    if (!user) return;
+    void flushAttemptQueue(user.id);
+    logActivityAttempt({ userId: user.id, kind: "view", cohortId: selectedCohort?.id, outcome: "attendance_page" });
+  }, [user?.id]);
 
   useEffect(() => {
     const now = new Date();
@@ -97,30 +107,28 @@ export default function AttendancePage() {
     outcome: string,
     extra: { error_message?: string; distance_meters?: number; accuracy_meters?: number } = {},
   ) => {
-    if (!user) return;
-    try {
-      void supabase
-        .from("attendance_attempts")
-        .insert({
-          user_id: user.id,
-          lesson_id: lessonId,
-          cohort_id: selectedCohort?.id ?? null,
-          outcome,
-          client_time: new Date().toISOString(),
-          user_agent: navigator.userAgent.slice(0, 300),
-          ...extra,
-        })
-        .then(() => undefined, () => undefined);
-    } catch {
-      /* ignora */
-    }
+    logAttendanceAttempt({
+      userId: user?.id,
+      lessonId,
+      cohortId: selectedCohort?.id,
+      attemptId: attemptIdRef.current,
+      outcome,
+      errorMessage: extra.error_message,
+      distanceMeters: extra.distance_meters,
+      accuracyMeters: extra.accuracy_meters,
+    });
   };
 
   const handleCheckIn = async (lessonId: string, lesson?: any) => {
     const gpsRequired = selectedCohort?.gps_obrigatorio === true;
+    setErrorNotice(null);
+    attemptIdRef.current = newAttemptId();
+    // Início da tentativa: se houver "started" sem resultado, a conexão caiu no meio.
+    logAttempt(lessonId, "started");
 
     if (gpsRequired && !settings) {
       logAttempt(lessonId, "no_settings");
+      setErrorNotice("O local da aula ainda não foi configurado pelo professor.");
       toast({ title: "Erro", description: "Local da aula não configurado pelo professor.", variant: "destructive" });
       return;
     }
@@ -129,6 +137,11 @@ export default function AttendancePage() {
       logAttempt(lessonId, "outside_window");
       const st = lesson.start_time ? lesson.start_time.slice(0, 5) : null;
       const et = lesson.end_time   ? lesson.end_time.slice(0, 5)   : null;
+      setErrorNotice(
+        st && et
+          ? `Fora do horário: a presença abre às ${st} (30 min antes) e fecha 2h após ${et}. Confira se a data e a hora do seu celular estão corretas.`
+          : "O registro de presença não está disponível agora."
+      );
       toast({
         title: "Fora do horário",
         description: st && et
@@ -156,6 +169,7 @@ export default function AttendancePage() {
           toast({ title: "Aviso", description: "Presença já registrada para esta aula." });
         } else {
           logAttempt(lessonId, "server_error", { error_message: `${error.code ?? ""} ${error.message}`.slice(0, 300) });
+          setErrorNotice(friendlyError(error));
           toast({ title: "Erro", description: error.message, variant: "destructive" });
         }
       } else {
@@ -175,6 +189,7 @@ export default function AttendancePage() {
 
     if (!navigator.geolocation) {
       logAttempt(lessonId, "gps_unsupported");
+      setErrorNotice("Seu navegador não suporta geolocalização.");
       toast({ title: "Erro", description: "Seu navegador não suporta geolocalização.", variant: "destructive" });
       setGpsLoading(null);
       return;
@@ -190,6 +205,7 @@ export default function AttendancePage() {
             distance_meters: Math.round(distance),
             accuracy_meters: Math.round(position.coords.accuracy),
           });
+          setErrorNotice(`Você está a ${Math.round(distance)} m do local da aula (máximo ${settings.radius_meters} m). Chegue mais perto e tente de novo.`);
           toast({
             title: "Fora do local",
             description: `Você está a ${Math.round(distance)}m do local da aula. Máximo permitido: ${settings.radius_meters}m.`,
@@ -212,7 +228,8 @@ export default function AttendancePage() {
             toast({ title: "Aviso", description: "Presença já registrada para esta aula." });
           } else {
             logAttempt(lessonId, "server_error", { error_message: `${error.code ?? ""} ${error.message}`.slice(0, 300) });
-            toast({ title: "Erro", description: error.message, variant: "destructive" });
+            setErrorNotice(friendlyError(error));
+          toast({ title: "Erro", description: error.message, variant: "destructive" });
           }
         } else {
           logAttempt(lessonId, "success", { accuracy_meters: Math.round(position.coords.accuracy) });
@@ -234,6 +251,11 @@ export default function AttendancePage() {
           lessonId,
           isPermissionDenied ? "gps_denied" : isPositionUnavailable ? "gps_unavailable" : "gps_timeout",
           { error_message: (err.message || "").slice(0, 300) },
+        );
+        setErrorNotice(
+          isPermissionDenied
+            ? "Permissão de localização negada. Libere a localização nas configurações do navegador e tente de novo."
+            : "Não foi possível obter sua localização. Ative o GPS do celular e tente de novo."
         );
         toast({
           title: "Localização indisponível",
@@ -285,6 +307,10 @@ export default function AttendancePage() {
       <p className="text-muted-foreground font-body mb-6">
         Registre sua presença nas aulas do dia dentro do horário definido pelo professor.
       </p>
+
+      <div className="mb-4">
+        <ErrorNotice message={errorNotice} onClose={() => setErrorNotice(null)} />
+      </div>
 
 
       {/* Aviso fixo: aparece sempre, independente do modo de GPS estar

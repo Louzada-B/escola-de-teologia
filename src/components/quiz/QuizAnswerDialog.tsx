@@ -8,7 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
-import { logActivityAttempt } from '@/lib/logActivityAttempt';
+import ErrorNotice from '@/components/ErrorNotice';
+import { logActivityAttempt, friendlyError, newAttemptId } from '@/lib/attemptLog';
 
 interface MatchPair { left: string; right: string }
 
@@ -27,6 +28,7 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
   const [vfAnswers, setVfAnswers] = useState<Record<string, Record<string, string>>>({});
   const [matchAnswers, setMatchAnswers] = useState<Record<string, Record<string, string>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showBlankConfirm, setShowBlankConfirm] = useState(false);
   const [blankCount, setBlankCount] = useState(0);
@@ -87,6 +89,9 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
 
   const doSubmit = async () => {
     setShowBlankConfirm(false);
+    setErrorNotice(null);
+    const attemptId = newAttemptId();
+    logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, attemptId, outcome: 'started' });
     setSubmitting(true);
     const mergedAnswers: Record<string, any> = {};
     let score = 0;
@@ -137,10 +142,11 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
     setSubmitting(false);
 
     if (error) {
-      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, outcome: error.code === '23505' ? 'duplicate' : 'server_error', errorMessage: `${error.code ?? ''} ${error.message}` });
+      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, attemptId, outcome: error.code === '23505' ? 'duplicate' : 'server_error', errorMessage: `${error.code ?? ''} ${error.message}` });
+      setErrorNotice(friendlyError(error));
       toast({ title: 'Erro', description: error.message, variant: 'destructive' });
     } else {
-      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, outcome: 'success' });
+      logActivityAttempt({ userId: user?.id, kind: 'quiz', refId: quiz.id, attemptId, outcome: 'success' });
       toast({ title: 'Respostas enviadas!', description: 'Confira o gabarito abaixo.' });
       onSubmitted(quiz.id, questions, mergedAnswers);
       onOpenChange(false);
@@ -262,6 +268,8 @@ export default function QuizAnswerDialog({ open, onOpenChange, quiz, questions, 
               </div>
             );
           })}
+
+          <ErrorNotice message={errorNotice} onClose={() => setErrorNotice(null)} />
 
           <Button onClick={handleSubmitClick} disabled={submitting} className="w-full">
             {submitting ? 'Enviando...' : 'Enviar Respostas'}
