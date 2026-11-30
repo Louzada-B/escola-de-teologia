@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { LogOut, Download, Award } from 'lucide-react';
+import { LogOut, Award } from 'lucide-react';
 
 interface CompletionStats {
   cohortName: string;
@@ -199,12 +199,6 @@ export default function CourseCompletionPage() {
 
             {/* Ações */}
             <div className="flex flex-col gap-2 pt-2">
-              {stats?.certificateIssued && (
-                <Button className="gap-2 w-full bg-[#1a2e52] hover:bg-[#243d6b] text-white">
-                  <Download className="w-4 h-4" />
-                  Baixar meu certificado
-                </Button>
-              )}
               <Button variant="outline" onClick={signOut} className="gap-2 w-full">
                 <LogOut className="w-4 h-4" />
                 Sair do portal
