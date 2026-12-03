@@ -2,17 +2,14 @@ import { useEffect, useState } from "react";
 import { Check, Download, Loader2 } from "lucide-react";
 import SidePanel from "@/components/layout/SidePanel";
 import { supabase } from "@/integrations/supabase/client";
+import { fileDownloadUrl, fileExt, fileSizeLabel } from "@/lib/fileUrl";
 import { dateOnly, ddmm, hm, shortDay } from "@/lib/ptDates";
 import type { Lesson } from "@/hooks/useStudentPainel";
 
 type FileRow = { id: string; file_name: string; file_path: string; file_type: string | null; file_size: number | null };
 
-const sizeLabel = (b: number | null) => {
-  if (!b) return "";
-  if (b < 1024 * 1024) return `${Math.max(1, Math.round(b / 1024))} KB`;
-  return `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
-};
-const extOf = (name: string) => (name.split(".").pop() || "arq").slice(0, 4).toUpperCase();
+const sizeLabel = fileSizeLabel;
+const extOf = fileExt;
 
 /** Gaveta "Leitura obrigatória": texto da aula, arquivo para baixar e a confirmação. */
 export default function ReadingDrawer({
@@ -73,9 +70,7 @@ export default function ReadingDrawer({
                 </span>
               </span>
               <a
-                href={supabase.storage.from("course-files").getPublicUrl(f.file_path).data.publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={fileDownloadUrl(f.file_path, f.file_name)}
                 download={f.file_name}
                 className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-input bg-card px-3.5 text-sm text-ink-2 transition-colors hover:bg-secondary"
               >

@@ -5,12 +5,11 @@ import { ArrowRight, CalendarDays, Check, HelpCircle, Loader2, Lock, MapPin } fr
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
 import { useInbox } from "@/contexts/InboxContext";
-import { supabase } from "@/integrations/supabase/client";
 import { PageBody } from "@/components/layout/PageHeader";
 import ReadingDrawer from "@/components/painel/ReadingDrawer";
 import { useStudentPainel, type Lesson, type Metric, type PainelData, type TccState } from "@/hooks/useStudentPainel";
 import { presenceWindow, usePresenceCheckIn } from "@/hooks/usePresenceCheckIn";
-import { logActivityAttempt, friendlyError, newAttemptId } from "@/lib/attemptLog";
+import { useReadingConfirm } from "@/hooks/useReadingConfirm";
 import { downloadIcs } from "@/lib/ics";
 import {
   clock,
@@ -584,14 +583,14 @@ function Skeleton() {
 /* ── Página ───────────────────────────────────────────────────────── */
 
 export default function DashboardHome() {
-  const { profile, user } = useAuth();
+  const { profile } = useAuth();
   const { selectedCohort } = useCohort();
   const { items, openInbox } = useInbox();
   const { data, error, reload, setData } = useStudentPainel();
   const { checkIn, busy } = usePresenceCheckIn();
   const [presenceAt, setPresenceAt] = useState<Date | null>(null);
   const [readingOpen, setReadingOpen] = useState(false);
-  const [readingSaving, setReadingSaving] = useState(false);
+  const { save: saveReading, saving: readingSaving } = useReadingConfirm();
 
   const now = new Date();
   const firstName = (profile?.full_name || "").split(" ")[0];
@@ -612,31 +611,7 @@ export default function DashboardHome() {
 
   async function setReading(confirm: boolean) {
     const lesson = data?.readingLesson;
-    if (!lesson || !user) return;
-    const attemptId = newAttemptId();
-    const log = (outcome: string, err?: { code?: string; message: string }) =>
-      logActivityAttempt({
-        userId: user.id,
-        kind: "reading",
-        refId: lesson.id,
-        cohortId: selectedCohort?.id,
-        attemptId,
-        outcome,
-        errorMessage: err ? `${err.code ?? ""} ${err.message}` : null,
-      });
-    log("started");
-    setReadingSaving(true);
-    const { error: err } = confirm
-      ? await supabase.from("reading_confirmations").insert({ lesson_id: lesson.id, user_id: user.id })
-      : await supabase.from("reading_confirmations").delete().eq("lesson_id", lesson.id).eq("user_id", user.id);
-    setReadingSaving(false);
-
-    if (err && err.code !== "23505") {
-      log(confirm ? "confirm_error" : "unconfirm_error", err);
-      toast.error("Não foi possível salvar", { description: friendlyError(err) });
-      return;
-    }
-    log(confirm ? (err ? "duplicate" : "confirm") : "unconfirm");
+    if (!lesson || !(await saveReading(lesson.id, confirm))) return;
     setData((d) => (d ? { ...d, readingConfirmed: confirm } : d));
     setReadingOpen(false);
     if (confirm) {
