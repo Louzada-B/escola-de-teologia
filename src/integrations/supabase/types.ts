@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.4"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -32,30 +32,6 @@ export type Database = {
           accessed_at?: string
           id?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      announcements: {
-        Row: {
-          content: string
-          created_at: string
-          created_by: string
-          id: string
-          title: string
-        }
-        Insert: {
-          content: string
-          created_at?: string
-          created_by: string
-          id?: string
-          title: string
-        }
-        Update: {
-          content?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          title?: string
         }
         Relationships: []
       }
@@ -104,11 +80,52 @@ export type Database = {
         }
         Relationships: []
       }
+      announcements: {
+        Row: {
+          cohort_id: string | null
+          content: string
+          created_at: string
+          created_by: string
+          id: string
+          push_sent: boolean | null
+          scheduled_at: string
+          title: string
+        }
+        Insert: {
+          cohort_id?: string | null
+          content: string
+          created_at?: string
+          created_by: string
+          id?: string
+          push_sent?: boolean | null
+          scheduled_at?: string
+          title: string
+        }
+        Update: {
+          cohort_id?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          push_sent?: boolean | null
+          scheduled_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance_attempts: {
         Row: {
+          accuracy_meters: number | null
           app_version: string | null
           attempt_id: string | null
-          accuracy_meters: number | null
           client_time: string | null
           cohort_id: string | null
           created_at: string
@@ -121,9 +138,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          accuracy_meters?: number | null
           app_version?: string | null
           attempt_id?: string | null
-          accuracy_meters?: number | null
           client_time?: string | null
           cohort_id?: string | null
           created_at?: string
@@ -136,9 +153,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          accuracy_meters?: number | null
           app_version?: string | null
           attempt_id?: string | null
-          accuracy_meters?: number | null
           client_time?: string | null
           cohort_id?: string | null
           created_at?: string
@@ -159,6 +176,7 @@ export type Database = {
           latitude: number
           lesson_id: string
           longitude: number
+          marked_by: string | null
           user_id: string
         }
         Insert: {
@@ -167,6 +185,7 @@ export type Database = {
           latitude: number
           lesson_id: string
           longitude: number
+          marked_by?: string | null
           user_id: string
         }
         Update: {
@@ -175,6 +194,7 @@ export type Database = {
           latitude?: number
           lesson_id?: string
           longitude?: number
+          marked_by?: string | null
           user_id?: string
         }
         Relationships: []
@@ -241,6 +261,7 @@ export type Database = {
       }
       calendar_events: {
         Row: {
+          cohort_id: string | null
           created_at: string
           created_by: string
           description: string | null
@@ -248,9 +269,12 @@ export type Database = {
           event_type: string
           id: string
           lesson_id: string | null
+          location: string | null
+          start_time: string | null
           title: string
         }
         Insert: {
+          cohort_id?: string | null
           created_at?: string
           created_by: string
           description?: string | null
@@ -258,9 +282,12 @@ export type Database = {
           event_type?: string
           id?: string
           lesson_id?: string | null
+          location?: string | null
+          start_time?: string | null
           title: string
         }
         Update: {
+          cohort_id?: string | null
           created_at?: string
           created_by?: string
           description?: string | null
@@ -268,9 +295,19 @@ export type Database = {
           event_type?: string
           id?: string
           lesson_id?: string | null
+          location?: string | null
+          start_time?: string | null
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       certificate_templates: {
         Row: {
@@ -335,6 +372,7 @@ export type Database = {
         Row: {
           created_at: string
           end_date: string
+          gps_obrigatorio: boolean
           id: string
           is_active: boolean
           name: string
@@ -345,6 +383,7 @@ export type Database = {
         Insert: {
           created_at?: string
           end_date: string
+          gps_obrigatorio?: boolean
           id?: string
           is_active?: boolean
           name: string
@@ -355,6 +394,7 @@ export type Database = {
         Update: {
           created_at?: string
           end_date?: string
+          gps_obrigatorio?: boolean
           id?: string
           is_active?: boolean
           name?: string
@@ -374,6 +414,7 @@ export type Database = {
           liked_most: string
           overall_rating: number
           professors_rating: number
+          publicity_consent: string
           user_id: string
           would_recommend: boolean
         }
@@ -386,6 +427,7 @@ export type Database = {
           liked_most: string
           overall_rating: number
           professors_rating: number
+          publicity_consent?: string
           user_id: string
           would_recommend: boolean
         }
@@ -398,6 +440,7 @@ export type Database = {
           liked_most?: string
           overall_rating?: number
           professors_rating?: number
+          publicity_consent?: string
           user_id?: string
           would_recommend?: boolean
         }
@@ -424,6 +467,7 @@ export type Database = {
           file_type: string | null
           id: string
           material_type: string
+          order_index: number | null
           title: string
         }
         Insert: {
@@ -438,6 +482,7 @@ export type Database = {
           file_type?: string | null
           id?: string
           material_type?: string
+          order_index?: number | null
           title: string
         }
         Update: {
@@ -452,6 +497,7 @@ export type Database = {
           file_type?: string | null
           id?: string
           material_type?: string
+          order_index?: number | null
           title?: string
         }
         Relationships: []
@@ -459,26 +505,29 @@ export type Database = {
       issued_certificates: {
         Row: {
           cohort_id: string
+          email_sent: boolean | null
           id: string
           issued_at: string
           issued_by: string
-          template_id: string
+          template_id: string | null
           user_id: string
         }
         Insert: {
           cohort_id: string
+          email_sent?: boolean | null
           id?: string
           issued_at?: string
           issued_by: string
-          template_id: string
+          template_id?: string | null
           user_id: string
         }
         Update: {
           cohort_id?: string
+          email_sent?: boolean | null
           id?: string
           issued_at?: string
           issued_by?: string
-          template_id?: string
+          template_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -506,6 +555,7 @@ export type Database = {
           file_size: number | null
           file_type: string | null
           id: string
+          is_reading: boolean
           lesson_id: string
         }
         Insert: {
@@ -515,6 +565,7 @@ export type Database = {
           file_size?: number | null
           file_type?: string | null
           id?: string
+          is_reading?: boolean
           lesson_id: string
         }
         Update: {
@@ -524,6 +575,7 @@ export type Database = {
           file_size?: number | null
           file_type?: string | null
           id?: string
+          is_reading?: boolean
           lesson_id?: string
         }
         Relationships: [
@@ -540,13 +592,16 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          end_time: string | null
           event_type: string
           id: string
           mandatory_attendance: boolean
           module_id: string
           order_index: number
           professor_name: string | null
+          required_reading: string | null
           scheduled_date: string | null
+          start_time: string | null
           title: string
           updated_at: string
           video_url: string | null
@@ -554,13 +609,16 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          end_time?: string | null
           event_type?: string
           id?: string
           mandatory_attendance?: boolean
           module_id: string
           order_index?: number
           professor_name?: string | null
+          required_reading?: string | null
           scheduled_date?: string | null
+          start_time?: string | null
           title: string
           updated_at?: string
           video_url?: string | null
@@ -568,13 +626,16 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          end_time?: string | null
           event_type?: string
           id?: string
           mandatory_attendance?: boolean
           module_id?: string
           order_index?: number
           professor_name?: string | null
+          required_reading?: string | null
           scheduled_date?: string | null
+          start_time?: string | null
           title?: string
           updated_at?: string
           video_url?: string | null
@@ -619,6 +680,56 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_reads: {
+        Row: {
+          id: string
+          read_at: string
+          source_id: string
+          source_type: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          read_at?: string
+          source_id: string
+          source_type: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          read_at?: string
+          source_id?: string
+          source_type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pass: {
+        Row: {
+          created_at: string
+          pass_temp: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          pass_temp: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          pass_temp?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -655,32 +766,68 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string | null
+          device_label: string | null
+          endpoint: string
+          id: string
+          last_used_at: string | null
+          p256dh: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string | null
+          device_label?: string | null
+          endpoint: string
+          id?: string
+          last_used_at?: string | null
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string | null
+          device_label?: string | null
+          endpoint?: string
+          id?: string
+          last_used_at?: string | null
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       quiz_questions: {
         Row: {
+          complement: string | null
           correct_option: number | null
           expected_text: string | null
           id: string
-          options: Json
+          options: NonNullable<Json>
           order_index: number
           question: string
           question_type: string
           quiz_id: string
         }
         Insert: {
+          complement?: string | null
           correct_option?: number | null
           expected_text?: string | null
           id?: string
-          options?: Json
+          options?: NonNullable<Json>
           order_index?: number
           question: string
           question_type?: string
           quiz_id: string
         }
         Update: {
+          complement?: string | null
           correct_option?: number | null
           expected_text?: string | null
           id?: string
-          options?: Json
+          options?: NonNullable<Json>
           order_index?: number
           question?: string
           question_type?: string
@@ -698,7 +845,7 @@ export type Database = {
       }
       quiz_responses: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           id: string
           quiz_id: string
           score: number | null
@@ -706,7 +853,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           id?: string
           quiz_id: string
           score?: number | null
@@ -714,7 +861,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           id?: string
           quiz_id?: string
           score?: number | null
@@ -735,33 +882,71 @@ export type Database = {
         Row: {
           available_from: string | null
           available_until: string | null
+          counts_for_completion: boolean
           created_at: string
           created_by: string
           id: string
           lesson_id: string | null
+          open_notified_at: string | null
           title: string
         }
         Insert: {
           available_from?: string | null
           available_until?: string | null
+          counts_for_completion?: boolean
           created_at?: string
           created_by: string
           id?: string
           lesson_id?: string | null
+          open_notified_at?: string | null
           title: string
         }
         Update: {
           available_from?: string | null
           available_until?: string | null
+          counts_for_completion?: boolean
           created_at?: string
           created_by?: string
           id?: string
           lesson_id?: string | null
+          open_notified_at?: string | null
           title?: string
         }
         Relationships: [
           {
             foreignKeyName: "quizzes_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reading_confirmations: {
+        Row: {
+          confirmed_at: string
+          confirmed_by_professor: boolean
+          id: string
+          lesson_id: string
+          user_id: string
+        }
+        Insert: {
+          confirmed_at?: string
+          confirmed_by_professor?: boolean
+          id?: string
+          lesson_id: string
+          user_id: string
+        }
+        Update: {
+          confirmed_at?: string
+          confirmed_by_professor?: boolean
+          id?: string
+          lesson_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reading_confirmations_lesson_id_fkey"
             columns: ["lesson_id"]
             isOneToOne: false
             referencedRelation: "lessons"
@@ -799,6 +984,48 @@ export type Database = {
           template_path?: string | null
           updated_at?: string
           updated_by?: string
+        }
+        Relationships: []
+      }
+      tcc_submission_history: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          event: string
+          feedback: string | null
+          file_name: string | null
+          id: string
+          reviewed_at: string | null
+          status_from: string | null
+          status_to: string | null
+          submission_id: string
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          event: string
+          feedback?: string | null
+          file_name?: string | null
+          id?: string
+          reviewed_at?: string | null
+          status_from?: string | null
+          status_to?: string | null
+          submission_id: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          event?: string
+          feedback?: string | null
+          file_name?: string | null
+          id?: string
+          reviewed_at?: string | null
+          status_from?: string | null
+          status_to?: string | null
+          submission_id?: string
+          user_id?: string
         }
         Relationships: []
       }
