@@ -117,7 +117,7 @@ BEGIN
     INSERT INTO public.lessons (module_id, title, description, order_index, scheduled_date, professor_name,
       event_type, mandatory_attendance, start_time, end_time, required_reading)
     VALUES (r.module, r.title, 'Aula presencial da Formação Teológica.', r.ord, r.d, r.prof,
-      r.kind, r.kind = 'aula',
+      r.kind, true,  -- aula especial também é obrigatória (critério de 20% no certificado)
       CASE WHEN r.kind = 'aula' THEN TIME '19:30' ELSE TIME '09:00' END,
       CASE WHEN r.kind = 'aula' THEN TIME '21:30' ELSE TIME '12:00' END,
       r.reading)
