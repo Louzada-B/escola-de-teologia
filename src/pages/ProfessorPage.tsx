@@ -62,7 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function SectionContent({ value, userId }: { value: string; userId: string }) {
+export function SectionContent({ value, userId }: { value: string; userId: string }) {
   switch (value) {
     case "modules":          return <ModulesManager userId={userId} />;
     case "readings":         return <ReadingsManager />;
