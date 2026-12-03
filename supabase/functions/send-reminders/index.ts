@@ -677,10 +677,25 @@ async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, s
 // "service": agendador do banco (pg_cron), com a chave de serviço.
 // "staff":   professor ou admin logado (telas da gestão).
 // Qualquer outro chamador (inclusive a chave pública do portal ou um aluno) é recusado.
+// Papel declarado no token. A assinatura já foi conferida pelo Supabase antes
+// de a função rodar (verify_jwt = true, que precisa continuar ligado aqui).
+function jwtRole(token: string): string | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return JSON.parse(json)?.role ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function authorize(req: Request): Promise<"service" | "staff" | null> {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
-  if (token === serviceKey) return "service";
+  // Comparar o texto da chave falhou no staging (a variável interna guarda outra
+  // forma da chave de serviço); o papel no token validado é o critério certo.
+  if (token === serviceKey || jwtRole(token) === "service_role") return "service";
   const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
