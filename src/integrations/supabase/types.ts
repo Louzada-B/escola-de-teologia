@@ -454,6 +454,41 @@ export type Database = {
           },
         ]
       }
+      exit_feedback: {
+        Row: {
+          cohort_id: string | null
+          created_at: string
+          id: string
+          improve: string | null
+          liked: string | null
+          user_id: string
+        }
+        Insert: {
+          cohort_id?: string | null
+          created_at?: string
+          id?: string
+          improve?: string | null
+          liked?: string | null
+          user_id: string
+        }
+        Update: {
+          cohort_id?: string | null
+          created_at?: string
+          id?: string
+          improve?: string | null
+          liked?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exit_feedback_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       extra_materials: {
         Row: {
           category: string
@@ -679,6 +714,35 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      next_cohort_interest: {
+        Row: {
+          created_at: string
+          from_cohort_id: string | null
+          notified_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_cohort_id?: string | null
+          notified_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_cohort_id?: string | null
+          notified_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "next_cohort_interest_from_cohort_id_fkey"
+            columns: ["from_cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notification_reads: {
         Row: {
@@ -1149,7 +1213,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_staff: { Args: never; Returns: boolean }
     }
     Enums: {
       app_role: "professor" | "aluno" | "admin"
