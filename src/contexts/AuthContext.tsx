@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
@@ -13,6 +13,10 @@ interface AuthContextType {
   hasActiveCohort: boolean | null; // null = still checking, true/false for students
   hasCompletedCohort: boolean; // true se tem turma inativa (curso encerrado)
   hasEligibleCompletion: boolean; // true se completou com critérios mínimos
+  /** Aluno ainda com a senha provisória de 6 números: precisa criar a própria antes de usar o portal. null = verificando. */
+  mustChangePassword: boolean | null;
+  /** Chamado depois que o aluno cria a própria senha. */
+  markPasswordChanged: () => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -25,6 +29,8 @@ const AuthContext = createContext<AuthContextType>({
   hasActiveCohort: null,
   hasCompletedCohort: false,
   hasEligibleCompletion: false,
+  mustChangePassword: null,
+  markPasswordChanged: () => {},
   signOut: async () => {},
   refreshProfile: async () => {},
 });
@@ -38,6 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hasActiveCohort, setHasActiveCohort] = useState<boolean | null>(null);
   const [hasCompletedCohort, setHasCompletedCohort] = useState<boolean>(false);
   const [hasEligibleCompletion, setHasEligibleCompletion] = useState<boolean>(false);
+  const [mustChangePassword, setMustChangePassword] = useState<boolean | null>(null);
+  // Depois que o aluno cria a senha, uma consulta atrasada (disparada pelo
+  // próprio updateUser) não pode reativar a troca obrigatória.
+  const passwordChangedRef = useRef(false);
 
   const loadProfile = async (userId: string) => {
     const { data, error } = await supabase
@@ -112,10 +122,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Só quizzes já VENCIDOS (available_until já passou) entram na
           // conta, igual Leitura -- ainda dentro do prazo não pesa contra.
           const nowIso = new Date().toISOString();
+          // Só questionários DA TURMA: antes contava os de todas as turmas, e com
+          // uma turma nova em andamento quem já concluiu perdia o acesso à
+          // Conclusão. A turma do questionário vem da data da aula (ou da
+          // abertura, se não tiver aula), igual ao Painel.
           const { data: quizzes } = await supabase
-            .from('quizzes').select('id, counts_for_completion')
+            .from('quizzes').select('id, counts_for_completion, available_from, lessons(scheduled_date)')
             .lt('available_until', nowIso).not('available_until', 'is', null);
-          const countingQuizzes = (quizzes || []).filter((q: any) => q.counts_for_completion !== false);
+          const inCohort = (q: { available_from: string | null; lessons: { scheduled_date: string | null } | null }) => {
+            const d = q.lessons?.scheduled_date ?? (q.available_from ? String(q.available_from).slice(0, 10) : null);
+            return !!d && d >= cohortInfo.start_date && d <= cohortInfo.end_date;
+          };
+          const countingQuizzes = (quizzes || []).filter((q) => q.counts_for_completion !== false && inCohort(q));
           const totalQuiz = countingQuizzes.length;
           const { data: responses } = await supabase
             .from('quiz_responses').select('quiz_id').eq('user_id', userId);
@@ -173,6 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!nextSession?.user) {
         setProfile(null);
         setHasActiveCohort(null);
+        setMustChangePassword(null);
+        passwordChangedRef.current = false;
         setLoading(false);
         return;
       }
@@ -180,6 +200,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextProfile = await loadProfile(nextSession.user.id);
       if (!isMounted) return;
       setProfile(nextProfile);
+
+      // Senha provisória: só aluno recebe senha de 6 números no convite.
+      if (nextProfile?.role === 'aluno') {
+        const { data: hasTemp, error: tempError } = await supabase.rpc('has_temp_password');
+        if (!isMounted) return;
+        // Em caso de erro, não prende o aluno fora do portal.
+        setMustChangePassword(tempError ? false : hasTemp === true && !passwordChangedRef.current);
+      } else {
+        setMustChangePassword(false);
+      }
 
       if (nextProfile) {
         await checkCohortAccess(nextSession.user.id, nextProfile.role);
@@ -213,6 +243,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setProfile(null);
     setHasActiveCohort(null);
+    setMustChangePassword(null);
+    passwordChangedRef.current = false;
+  };
+
+  const markPasswordChanged = () => {
+    passwordChangedRef.current = true;
+    setMustChangePassword(false);
   };
 
   const refreshProfile = async () => {
@@ -226,7 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, hasActiveCohort, hasCompletedCohort, hasEligibleCompletion, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, hasActiveCohort, hasCompletedCohort, hasEligibleCompletion, mustChangePassword, markPasswordChanged, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

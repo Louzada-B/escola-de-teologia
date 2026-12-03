@@ -9,8 +9,8 @@ import { CohortProvider } from "@/contexts/CohortContext";
 import { ImpersonationProvider } from "@/contexts/ImpersonationContext";
 import { ProtectedRoute, ProfessorRoute, AdminRoute } from "@/components/ProtectedRoute";
 import AppShell from "@/components/layout/AppShell";
-import AuthPage from "./pages/AuthPage";
-import DefinirSenhaPage from "./pages/DefinirSenhaPage";
+import LoginPage from "./pages/acesso/LoginPage";
+import CreatePasswordPage from "./pages/acesso/CreatePasswordPage";
 import DashboardHome from "./pages/DashboardHome";
 import LessonsPage from "./pages/LessonsPage";
 import ReadingPage from "./pages/ReadingPage";
@@ -81,8 +81,11 @@ const App = () => (
               <Routes>
                 {/* O endereço principal abre direto o login (a página pública saiu). */}
                 <Route path="/" element={<Navigate to="/auth" replace />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/definir-senha" element={<DefinirSenhaPage />} />
+                <Route path="/auth" element={<LoginPage />} />
+                {/* Primeiro acesso: o guarda de rotas manda para cá quem ainda tem a senha provisória. */}
+                <Route path="/primeiro-acesso" element={<CreatePasswordPage mode="primeiro" />} />
+                {/* Link de "Esqueci minha senha" (e convites antigos por link). */}
+                <Route path="/definir-senha" element={<CreatePasswordPage mode="link" />} />
 
                 {/* Aluno */}
                 <Route path="/dashboard" element={<Aluno><HomeByRole /></Aluno>} />

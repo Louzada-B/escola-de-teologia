@@ -1213,6 +1213,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      has_temp_password: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
     }
     Enums: {
