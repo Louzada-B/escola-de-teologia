@@ -54,22 +54,23 @@ export default function AnnouncementsManager({ userId }: { userId: string }) {
     }
     const savedIso = new Date(scheduledAt).toISOString();
     const isImmediate = savedIso <= new Date().toISOString();
-    const { error } = await supabase.from('announcements').insert({
+    const { data: saved, error } = await supabase.from('announcements').insert({
       title,
       content,
       created_by: userId,
       cohort_id: (cohortId && cohortId !== "__all__") ? cohortId : null,
       scheduled_at: savedIso,
       push_sent: isImmediate,
-    } as any);
+    } as any).select('id').single();
     if (error) { toast({ title: 'Erro', description: error.message, variant: 'destructive' }); return; }
     setTitle(""); setContent(""); setCohortId("__all__"); setScheduledAt(nowLocalInput());
     load();
     toast({ title: 'Aviso salvo!' });
     // Dispara push imediato se publicado agora
     if (isImmediate) {
+      // A função lê título e turma do próprio aviso no banco.
       supabase.functions.invoke("send-reminders", {
-        body: { type: "announcement", title },
+        body: { type: "announcement", announcement_id: saved?.id },
       }).catch(() => {});
     }
   };

@@ -50,6 +50,13 @@ export default function DefinirSenhaPage() {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
 
+      // Quem define a senha por aqui (link de "Esqueci minha senha" ou convite
+      // antigo) deixa de ter senha provisória: sai da lista de senhas
+      // temporárias e não cai na troca obrigatória do primeiro acesso.
+      // Falha aqui não impede o acesso; só deixa a linha em `pass` para trás.
+      const { error: clearError } = await supabase.functions.invoke('clear-temp-password');
+      if (clearError) console.error('Falha ao limpar a senha provisória:', clearError.message);
+
       toast({
         title: 'Senha definida!',
         description: 'Você já pode acessar o portal normalmente.',
