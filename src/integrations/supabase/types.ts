@@ -799,6 +799,35 @@ export type Database = {
         }
         Relationships: []
       }
+      quiz_drafts: {
+        Row: {
+          answers: NonNullable<Json>
+          quiz_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: NonNullable<Json>
+          quiz_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          quiz_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_drafts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quiz_questions: {
         Row: {
           complement: string | null
@@ -994,12 +1023,14 @@ export type Database = {
           event: string
           feedback: string | null
           file_name: string | null
+          file_path: string | null
           id: string
           reviewed_at: string | null
           status_from: string | null
           status_to: string | null
           submission_id: string
           user_id: string
+          version: number | null
         }
         Insert: {
           actor_id?: string | null
@@ -1007,12 +1038,14 @@ export type Database = {
           event: string
           feedback?: string | null
           file_name?: string | null
+          file_path?: string | null
           id?: string
           reviewed_at?: string | null
           status_from?: string | null
           status_to?: string | null
           submission_id: string
           user_id: string
+          version?: number | null
         }
         Update: {
           actor_id?: string | null
@@ -1020,12 +1053,14 @@ export type Database = {
           event?: string
           feedback?: string | null
           file_name?: string | null
+          file_path?: string | null
           id?: string
           reviewed_at?: string | null
           status_from?: string | null
           status_to?: string | null
           submission_id?: string
           user_id?: string
+          version?: number | null
         }
         Relationships: []
       }
