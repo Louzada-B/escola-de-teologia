@@ -152,3 +152,17 @@
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* Corpo dos avisos (HTML do editor simples, já limpo por sanitizeHtml) */
+@layer components {
+  .aviso-body > * + * { margin-top: 0.85em; }
+  .aviso-body p { margin: 0; }
+  .aviso-body ul, .aviso-body ol { margin: 0; padding-left: 1.25em; }
+  .aviso-body ul { list-style: disc; }
+  .aviso-body ol { list-style: decimal; }
+  .aviso-body li + li { margin-top: 0.35em; }
+  .aviso-body li::marker { color: hsl(var(--gold-dark)); }
+  .aviso-body a { color: hsl(var(--primary)); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .aviso-body a:hover { color: hsl(var(--gold-dark)); }
+  .aviso-body strong, .aviso-body b { font-weight: 600; }
+}

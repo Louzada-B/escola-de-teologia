@@ -5,6 +5,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import NotificationBell from "@/components/NotificationBell";
+import InboxDrawer from "@/components/inbox/InboxDrawer";
+import { InboxProvider } from "@/contexts/InboxContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
@@ -188,6 +190,15 @@ function ProfileRow({ to, onNavigate }: { to: string; onNavigate?: () => void })
 /* ── Shell ─────────────────────────────────────────────────────────── */
 
 export default function AppShell({ area, children }: { area: Area; children: ReactNode }) {
+  return (
+    <InboxProvider>
+      <AppShellFrame area={area}>{children}</AppShellFrame>
+      <InboxDrawer />
+    </InboxProvider>
+  );
+}
+
+function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) {
   const { profile, signOut } = useAuth();
   const { selectedCohort } = useCohort();
   const { isImpersonating, impersonatedName, stopImpersonation } = useImpersonation();
@@ -261,7 +272,6 @@ export default function AppShell({ area, children }: { area: Area; children: Rea
               <span className="text-foreground">{current}</span>
             </div>
             <div className="flex items-center gap-2.5">
-              {/* A busca (Ctrl+K) entra junto com o redesenho do Painel. */}
               <NotificationBell />
             </div>
           </header>
