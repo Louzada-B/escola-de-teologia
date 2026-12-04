@@ -649,6 +649,13 @@ const NUDGES: Record<string, { table: string | null; title: (name: string) => st
   tcc:          { table: null,            title: () => "TCC pendente",                  push: "Você ainda não enviou o seu TCC.", path: () => `/dashboard/tcc` },
   evaluation:   { table: null,            title: () => "Avaliação do curso pendente",   push: "Conte como foi a sua formação.", path: () => `/dashboard` },
   announcement: { table: "announcements", title: (n) => `Aviso: ${n}`,                  push: "Você ainda não abriu este aviso.", path: () => `/dashboard` },
+  // Avaliação do TCC: o título sai do status gravado no banco, e só o dono do envio recebe.
+  tcc_review:   { table: "tcc_submissions", title: (st) => TCC_REVIEW_TITLE[st] || "Seu TCC foi avaliado", push: "Veja o comentário da gestão no portal.", path: () => `/dashboard/tcc` },
+};
+const TCC_REVIEW_TITLE: Record<string, string> = {
+  approved: "Seu TCC foi aprovado",
+  changes_requested: "Seu TCC precisa de ajustes",
+  rejected: "Seu TCC foi avaliado",
 };
 
 async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, subject: string, refId: string | null, userIds: string[]) {
@@ -660,10 +667,16 @@ async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, s
   let itemName = "";
   if (cfg.table) {
     if (!refId) return { sent: 0, error: "ref_id obrigatório" };
-    const col = cfg.table === "lessons" ? "required_reading, title" : "title";
+    const col = cfg.table === "lessons" ? "required_reading, title" : cfg.table === "tcc_submissions" ? "status, user_id" : "title";
     const { data: item } = await admin.from(cfg.table).select(col).eq("id", refId).maybeSingle();
     if (!item) return { sent: 0, error: "item não encontrado" };
-    itemName = (item as any).required_reading || (item as any).title;
+    if (cfg.table === "tcc_submissions") {
+      if (!["approved", "changes_requested", "rejected"].includes((item as any).status)) return { sent: 0, error: "TCC ainda não avaliado" };
+      userIds = [(item as any).user_id];
+      itemName = (item as any).status;
+    } else {
+      itemName = (item as any).required_reading || (item as any).title;
+    }
   }
 
   // Só alunos (nunca professor/admin), mesmo que a lista venha errada.
