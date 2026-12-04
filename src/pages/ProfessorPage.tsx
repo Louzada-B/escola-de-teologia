@@ -1,6 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
 import ModulesManager from "@/components/professor/ModulesManager";
-import AnnouncementsManager from "@/components/professor/AnnouncementsManager";
 import EventsManager from "@/components/professor/EventsManager";
 import QuizzesManager from "@/components/professor/QuizzesManager";
 import BooksManager from "@/components/professor/BooksManager";
@@ -63,7 +62,6 @@ const NAV_GROUPS: NavGroup[] = [
 export function SectionContent({ value, userId }: { value: string; userId: string }) {
   switch (value) {
     case "modules":          return <ModulesManager userId={userId} />;
-    case "announcements":    return <AnnouncementsManager userId={userId} />;
     case "events":           return <EventsManager userId={userId} />;
     case "quizzes":          return <QuizzesManager userId={userId} />;
     case "books":            return <BooksManager userId={userId} />;

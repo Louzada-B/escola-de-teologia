@@ -25,6 +25,7 @@ import GestaoAlunos from "./pages/gestao/GestaoAlunos";
 import GestaoPresenca from "./pages/gestao/GestaoPresenca";
 import GestaoLeituras from "./pages/gestao/GestaoLeituras";
 import GestaoTCC from "./pages/gestao/GestaoTCC";
+import GestaoAvisos from "./pages/gestao/GestaoAvisos";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
@@ -59,7 +60,6 @@ function HomeByRole() {
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "avisos", section: "announcements" },
   { path: "eventos", section: "events" },
   { path: "certificados", section: "certificates", adminOnly: true },
   { path: "avaliacoes", section: "evaluations", adminOnly: true },
@@ -114,6 +114,7 @@ const App = () => (
                 <Route path="/gestao/presenca" element={<Gestao><GestaoPresenca /></Gestao>} />
                 <Route path="/gestao/leituras" element={<Gestao><GestaoLeituras /></Gestao>} />
                 <Route path="/gestao/tcc" element={<Gestao><GestaoTCC /></Gestao>} />
+                <Route path="/gestao/avisos" element={<Gestao><GestaoAvisos /></Gestao>} />
                 <Route path="/gestao/ver-como-aluno" element={<Navigate to="/gestao/alunos" replace />} />
                 {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
                 <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
