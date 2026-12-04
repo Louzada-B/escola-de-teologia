@@ -420,8 +420,8 @@ function AgendaCard({ title, rows, empty }: { title: string; rows: Row[]; empty:
     <div className="rounded-xl border border-border bg-card px-5 pb-2.5 pt-6 sm:px-[26px]">
       <div className="flex items-baseline justify-between pb-2.5">
         <h2 className="m-0 text-[19px] font-semibold">{title}</h2>
-        <Link to="/gestao/eventos" className="text-[13px] font-medium text-primary hover:underline">
-          Eventos →
+        <Link to="/gestao/aulas" className="text-[13px] font-medium text-primary hover:underline">
+          Módulos e aulas →
         </Link>
       </div>
       {rows.length === 0 && <p className="m-0 border-t border-line-soft py-4 text-sm text-muted-foreground">{empty}</p>}

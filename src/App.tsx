@@ -60,7 +60,6 @@ function HomeByRole() {
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "eventos", section: "events" },
   { path: "certificados", section: "certificates", adminOnly: true },
   { path: "avaliacoes", section: "evaluations", adminOnly: true },
   { path: "turmas", section: "cohorts" },
@@ -118,6 +117,8 @@ const App = () => (
                 <Route path="/gestao/ver-como-aluno" element={<Navigate to="/gestao/alunos" replace />} />
                 {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
                 <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
+                {/* Eventos saiu do menu (04/12): aulas e prazos já entram sozinhos no calendário; a formatura fica em Turmas. */}
+                <Route path="/gestao/eventos" element={<Navigate to="/gestao/turmas" replace />} />
                 {GESTAO_SECTIONS.map((s) => (
                   <Route
                     key={s.path}

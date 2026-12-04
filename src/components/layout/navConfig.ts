@@ -10,7 +10,6 @@ import {
   Users,
   UserCheck,
   Megaphone,
-  CalendarClock,
   Award,
   MessageSquareText,
   School,
@@ -95,7 +94,6 @@ export const GESTAO_NAV: NavGroup[] = [
     label: "Comunicação",
     items: [
       { to: "/gestao/avisos", label: "Avisos", icon: Megaphone },
-      { to: "/gestao/eventos", label: "Eventos", icon: CalendarClock },
     ],
   },
   {
