@@ -15,8 +15,8 @@ Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no
 | `20261203250000_redesign_lote_e_questionarios_seguros.sql` | Questionários seguros (ver abaixo) |
 | `20261204120000_redesign_lote_f_texto_da_leitura.sql` | Marca o texto da leitura das aulas existentes (ver abaixo). No staging não mudou nada (já estava marcado) |
 | `20261204130000_redesign_lote_g_tcc_por_turma.sql` | Configuração do TCC por turma (ver abaixo) |
-| `20261204150000_redesign_lote_h_leitura_dos_avisos.sql` | Admin e professor podem ler `notification_reads` (só leitura), para a tela de Avisos mostrar quem abriu cada aviso |
 | `20261204140000_redesign_lote_d_tcc_status_prazo.sql` | **Ainda não aplicado no staging** — só na virada, depois do Lote G. TCC: status novos e prazo conferido no banco (ver abaixo) |
+| `20261204150000_redesign_lote_h_leitura_dos_avisos.sql` | Admin e professor podem ler `notification_reads` (só leitura), para a tela de Avisos mostrar quem abriu cada aviso |
 
 O registro de tentativas de leitura e questionário pedido no diagnóstico já existe em produção (`activity_attempts`); não há migração para isso.
 
