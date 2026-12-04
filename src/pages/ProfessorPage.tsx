@@ -6,7 +6,6 @@ import AttendanceSettingsManager from "@/components/professor/AttendanceSettings
 import CohortsManager from "@/components/professor/CohortsManager";
 import ImportDataManager from "@/components/professor/ImportDataManager";
 import TestimonialsManager from "@/components/professor/TestimonialsManager";
-import EvaluationsManager from "@/components/professor/EvaluationsManager";
 import ExtraMaterialsManager from "@/components/professor/ExtraMaterialsManager";
 import StudentsManager from "@/components/professor/StudentsManager";
 import TempPasswordsManager from "@/components/professor/TempPasswordsManager";
@@ -49,7 +48,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Curso",
     items: [
       { value: "tcc",         label: "TCC" },
-      { value: "evaluations", label: "Avaliações",    adminOnly: true },
       { value: "import",      label: "Importar Dados" },
     ],
   },
@@ -63,7 +61,6 @@ export function SectionContent({ value, userId }: { value: string; userId: strin
     case "attendance":       return <AttendanceSettingsManager userId={userId} />;
     case "cohorts":          return <CohortsManager userId={userId} />;
     case "testimonials":     return <TestimonialsManager userId={userId} />;
-    case "evaluations":      return <EvaluationsManager />;
     case "extra-materials":  return <ExtraMaterialsManager userId={userId} />;
     case "import":           return <ImportDataManager userId={userId} />;
     case "students":         return <StudentsManager />;
