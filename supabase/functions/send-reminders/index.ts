@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { sendWebPush } from "./webpush.ts";
+import { PushGoneError, sendWebPush } from "./webpush.ts";
 import { notifyAdmin, notifyEmailWrap, toAsciiSubject, cleanHtml } from "../_shared/notify.ts";
 import { SITE_URL } from "../_shared/site.ts";
 
@@ -36,6 +36,7 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
   if (!subs?.length) return;
 
   const payload = JSON.stringify({ title, body, url, icon: "/pwa-192x192.png" });
+  const privRaw = await getRawPrivateKey();
 
   for (const sub of subs) {
     try {
@@ -44,15 +45,15 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
         p256dh: sub.p256dh,
         auth: sub.auth,
         vapidPublicKey: vapidPub,
-        vapidPrivateKeyRaw: await getRawPrivateKey(),
+        vapidPrivateKeyRaw: privRaw,
         vapidSubject: vapidEmail,
         payload,
       });
       await admin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).eq("endpoint", sub.endpoint);
     } catch (err: any) {
       console.error("[sendPush] erro:", err?.message);
-      // Remove subscricoes expiradas (HTTP 410)
-      if (err?.message?.includes("410")) {
+      // Remove assinaturas que não existem mais (HTTP 404/410)
+      if (err instanceof PushGoneError) {
         await admin.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
       }
     }
@@ -271,7 +272,7 @@ async function remindQuizzes(admin: ReturnType<typeof createClient>, conn: ConnH
         </div>`;
       try {
         await sendEmail(conn, profile.email, "Lembrete: question\u00e1rio fecha hoje", emailWrap(body));
-        await sendPush(admin, [profile.id], "Questionário fecha hoje!", `${quiz.title} — encerra às ${deadline}`, `${SITE_URL}/dashboard/questionarios`);
+        await sendPush(admin, [profile.id], "Questionário fecha hoje!", `${quiz.title} — encerra às ${deadline}`, `${SITE_URL}/dashboard/questionarios?quiz=${quiz.id}`);
         sent++;
         emailsSent.push(profile.email);
       } catch (err: any) {
@@ -351,7 +352,7 @@ async function remindReading(admin: ReturnType<typeof createClient>, conn: ConnH
         </div>`;
       try {
         await sendEmail(conn, profile.email, "Lembrete: confirme sua leitura de hoje", emailWrap(body));
-        await sendPush(admin, [profile.id], "Confirme sua leitura!", lesson.required_reading, `${SITE_URL}/dashboard/leitura`);
+        await sendPush(admin, [profile.id], "Confirme sua leitura!", lesson.required_reading, `${SITE_URL}/dashboard/leitura?leitura=${lesson.id}`);
         sent++;
         emailsSent.push(profile.email);
       } catch (err: any) {
@@ -619,7 +620,7 @@ async function notifyQuizOpen(admin: ReturnType<typeof createClient>) {
 // assunto e do item (nada de texto livre vindo da tela). Só vai para alunos.
 const NUDGES: Record<string, { table: string | null; title: (name: string) => string; push: string; path: (id: string) => string }> = {
   quiz:         { table: "quizzes",       title: (n) => `Questionário pendente: ${n}`, push: "Ainda dá tempo de responder.", path: (id) => `/dashboard/questionarios?quiz=${id}` },
-  reading:      { table: "lessons",       title: (n) => `Leitura pendente: ${n}`,      push: "Confirme a leitura no portal.", path: () => `/dashboard/leitura` },
+  reading:      { table: "lessons",       title: (n) => `Leitura pendente: ${n}`,      push: "Confirme a leitura no portal.", path: (id) => `/dashboard/leitura?leitura=${id}` },
   tcc:          { table: null,            title: () => "TCC pendente",                  push: "Você ainda não enviou o seu TCC.", path: () => `/dashboard/tcc` },
   evaluation:   { table: null,            title: () => "Avaliação do curso pendente",   push: "Conte como foi a sua formação.", path: () => `/dashboard` },
   announcement: { table: "announcements", title: (n) => `Aviso: ${n}`,                  push: "Você ainda não abriu este aviso.", path: () => `/dashboard` },
