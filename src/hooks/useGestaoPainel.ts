@@ -43,7 +43,8 @@ export type Painel = {
   readingFiles: Set<string>; // aulas com o texto da leitura marcado
   attendance: PAttendance[];
   readConfirms: { user_id: string; lesson_id: string }[];
-  quizResponses: { user_id: string; quiz_id: string }[];
+  quizResponses: { user_id: string; quiz_id: string; score: number | null }[];
+  questionCount: Map<string, number>;
   tcc: { user_id: string; status: string; created_at: string; updated_at: string }[];
   tccDeadline: string | null;
   events: PEvent[];
@@ -101,7 +102,7 @@ export function useGestaoPainel() {
     const lessonIds = lessons.map((l) => l.id);
     const readingIds = lessons.filter((l) => l.required_reading).map((l) => l.id);
 
-    const [attRes, readRes, respRes, filesRes] = await Promise.all([
+    const [attRes, readRes, respRes, filesRes, qqRes] = await Promise.all([
       lessonIds.length && ids.length
         ? supabase.from("attendance_records").select("user_id, lesson_id, checked_in_at, marked_by").in("lesson_id", lessonIds).in("user_id", ids)
         : Promise.resolve({ data: [] }),
@@ -109,14 +110,18 @@ export function useGestaoPainel() {
         ? supabase.from("reading_confirmations").select("user_id, lesson_id").in("lesson_id", readingIds).in("user_id", ids)
         : Promise.resolve({ data: [] }),
       quizzes.length && ids.length
-        ? supabase.from("quiz_responses").select("user_id, quiz_id").in("quiz_id", quizzes.map((q) => q.id)).in("user_id", ids)
+        ? supabase.from("quiz_responses").select("user_id, quiz_id, score").in("quiz_id", quizzes.map((q) => q.id)).in("user_id", ids)
         : Promise.resolve({ data: [] }),
       readingIds.length ? supabase.from("lesson_files").select("lesson_id").eq("is_reading", true).in("lesson_id", readingIds) : Promise.resolve({ data: [] }),
+      // Só a gestão lê as perguntas; serve para o acerto médio de cada questionário.
+      quizzes.length ? supabase.from("quiz_questions").select("quiz_id").in("quiz_id", quizzes.map((q) => q.id)) : Promise.resolve({ data: [] }),
     ]);
 
     const attendance = (attRes.data || []) as PAttendance[];
     const readConfirms = (readRes.data || []) as { user_id: string; lesson_id: string }[];
-    const quizResponses = (respRes.data || []) as { user_id: string; quiz_id: string }[];
+    const quizResponses = (respRes.data || []) as { user_id: string; quiz_id: string; score: number | null }[];
+    const questionCount = new Map<string, number>();
+    ((qqRes.data || []) as { quiz_id: string }[]).forEach((r) => questionCount.set(r.quiz_id, (questionCount.get(r.quiz_id) ?? 0) + 1));
     const tcc = (tccRes.data || []) as Painel["tcc"];
 
     // Denominadores: só o que já passou (igual ao aluno).
@@ -172,6 +177,7 @@ export function useGestaoPainel() {
       attendance,
       readConfirms,
       quizResponses,
+      questionCount,
       tcc,
       tccDeadline: (setRes.data as { deadline: string | null } | null)?.deadline ?? null,
       events: ((evRes.data || []) as (PEvent & { cohort_id: string | null })[]).filter((e) => !e.cohort_id || e.cohort_id === c.id),
