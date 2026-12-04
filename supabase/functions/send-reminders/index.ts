@@ -42,7 +42,14 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
   if (!subs?.length) return;
   let ok = 0;
 
-  const payload = JSON.stringify({ title, body, url, icon: "/pwa-192x192.png" });
+  // O push é aberto pelo próprio portal onde o aparelho foi ativado, então vai só
+  // o caminho: assim o link fica no mesmo endereço (produção, preview ou outro domínio).
+  let path = url;
+  try {
+    const u = new URL(url);
+    path = `${u.pathname}${u.search}${u.hash}`;
+  } catch { /* já é um caminho */ }
+  const payload = JSON.stringify({ title, body, url: path, icon: "/pwa-192x192.png" });
   let privRaw: string;
   try {
     privRaw = await getRawPrivateKey();
