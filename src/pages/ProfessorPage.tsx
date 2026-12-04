@@ -3,7 +3,6 @@ import ModulesManager from "@/components/professor/ModulesManager";
 import QuizzesManager from "@/components/professor/QuizzesManager";
 import BooksManager from "@/components/professor/BooksManager";
 import AttendanceSettingsManager from "@/components/professor/AttendanceSettingsManager";
-import CohortsManager from "@/components/professor/CohortsManager";
 import ImportDataManager from "@/components/professor/ImportDataManager";
 import TestimonialsManager from "@/components/professor/TestimonialsManager";
 import ExtraMaterialsManager from "@/components/professor/ExtraMaterialsManager";
@@ -33,7 +32,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { value: "students",       label: "Alunos",              adminOnly: true },
       { value: "attendance",     label: "Presença" },
-      { value: "cohorts",        label: "Turmas" },
       { value: "temp-passwords", label: "Senhas Temporárias",  superAdminOnly: true },
     ],
   },
@@ -59,7 +57,6 @@ export function SectionContent({ value, userId }: { value: string; userId: strin
     case "quizzes":          return <QuizzesManager userId={userId} />;
     case "books":            return <BooksManager userId={userId} />;
     case "attendance":       return <AttendanceSettingsManager userId={userId} />;
-    case "cohorts":          return <CohortsManager userId={userId} />;
     case "testimonials":     return <TestimonialsManager userId={userId} />;
     case "extra-materials":  return <ExtraMaterialsManager userId={userId} />;
     case "import":           return <ImportDataManager userId={userId} />;

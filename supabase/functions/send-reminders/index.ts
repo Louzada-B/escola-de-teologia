@@ -646,6 +646,8 @@ const NUDGES: Record<string, { table: string | null; title: (name: string) => st
   evaluation:   { table: null,            title: () => "Avaliação do curso pendente",   push: "Conte como foi a sua formação.", path: () => `/dashboard` },
   announcement: { table: "announcements", title: (n) => `Aviso: ${n}`,                  push: "Você ainda não abriu este aviso.", path: () => `/dashboard` },
   // Avaliação do TCC: o título sai do status gravado no banco, e só o dono do envio recebe.
+  // Aviso a quem pediu na tela de turma encerrada: só vai para quem está na lista e ainda não foi avisado.
+  next_cohort:  { table: null,            title: () => "Inscrições abertas para a próxima turma", push: "Fale com a coordenação da Formação Teológica para garantir a sua vaga.", path: () => `/dashboard` },
   tcc_review:   { table: "tcc_submissions", title: (st) => TCC_REVIEW_TITLE[st] || "Seu TCC foi avaliado", push: "Veja o comentário da gestão no portal.", path: () => `/dashboard/tcc` },
 };
 const TCC_REVIEW_TITLE: Record<string, string> = {
@@ -675,6 +677,12 @@ async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, s
     }
   }
 
+  if (subject === "next_cohort") {
+    const { data: wanted } = await admin.from("next_cohort_interest").select("user_id").in("user_id", userIds).is("notified_at", null);
+    userIds = (wanted || []).map((w: any) => w.user_id);
+    if (!userIds.length) return { sent: 0 };
+  }
+
   // Só alunos (nunca professor/admin), mesmo que a lista venha errada.
   const { data: profiles } = await admin
     .from("profiles").select("id, full_name, email").in("id", userIds).eq("role", "aluno");
@@ -683,6 +691,7 @@ async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, s
   const url = `${SITE_URL}${cfg.path(refId ?? "")}`;
   let sent = 0;
   const emailsSent: string[] = [];
+  const sentIds: string[] = [];
   for (const profile of (profiles || []) as any[]) {
     const body = `
       <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 16px;">
@@ -696,14 +705,19 @@ async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, s
       </div>`;
     try {
       if (profile.email) {
-        await sendEmail(conn, profile.email, `Lembrete: ${title}`, emailWrap(body));
+        await sendEmail(conn, profile.email, subject === "next_cohort" ? title : `Lembrete: ${title}`, emailWrap(body));
         emailsSent.push(profile.email);
       }
       await sendPush(admin, [profile.id], title, cfg.push, url);
       sent++;
+      sentIds.push(profile.id);
     } catch (err: any) {
       console.error("[nudge] falha ao enviar pra", profile.email, ":", err?.message);
     }
+  }
+  if (subject === "next_cohort" && sent) {
+    await admin.from("next_cohort_interest").update({ notified_at: new Date().toISOString() })
+      .in("user_id", sentIds).is("notified_at", null);
   }
   return { sent, emails: emailsSent, label: title };
 }
