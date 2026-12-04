@@ -45,7 +45,7 @@ export type Painel = {
   quizzes: PQuiz[];
   readingFiles: Set<string>; // aulas com o texto da leitura marcado
   attendance: PAttendance[];
-  readConfirms: { user_id: string; lesson_id: string }[];
+  readConfirms: { user_id: string; lesson_id: string; confirmed_by_professor?: boolean }[];
   quizResponses: { user_id: string; quiz_id: string; score: number | null }[];
   questionCount: Map<string, number>;
   tcc: { user_id: string; status: string; created_at: string; updated_at: string }[];
@@ -110,7 +110,7 @@ export function useGestaoPainel() {
         ? supabase.from("attendance_records").select("user_id, lesson_id, checked_in_at, marked_by").in("lesson_id", lessonIds).in("user_id", ids)
         : Promise.resolve({ data: [] }),
       readingIds.length && ids.length
-        ? supabase.from("reading_confirmations").select("user_id, lesson_id").in("lesson_id", readingIds).in("user_id", ids)
+        ? supabase.from("reading_confirmations").select("user_id, lesson_id, confirmed_by_professor").in("lesson_id", readingIds).in("user_id", ids)
         : Promise.resolve({ data: [] }),
       quizzes.length && ids.length
         ? supabase.from("quiz_responses").select("user_id, quiz_id, score").in("quiz_id", quizzes.map((q) => q.id)).in("user_id", ids)
@@ -121,7 +121,7 @@ export function useGestaoPainel() {
     ]);
 
     const attendance = (attRes.data || []) as PAttendance[];
-    const readConfirms = (readRes.data || []) as { user_id: string; lesson_id: string }[];
+    const readConfirms = (readRes.data || []) as { user_id: string; lesson_id: string; confirmed_by_professor?: boolean }[];
     const quizResponses = (respRes.data || []) as { user_id: string; quiz_id: string; score: number | null }[];
     const questionCount = new Map<string, number>();
     ((qqRes.data || []) as { quiz_id: string }[]).forEach((r) => questionCount.set(r.quiz_id, (questionCount.get(r.quiz_id) ?? 0) + 1));
