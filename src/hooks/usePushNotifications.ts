@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
-const VAPID_PUBLIC_KEY = "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
+// Chave pública VAPID: a da produção, a menos que o ambiente (ex.: staging) defina outra.
+// Tem que ser o par da VAPID_PRIVATE_KEY da send-reminders do mesmo ambiente.
+const VAPID_PUBLIC_KEY =
+  (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ||
+  "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
 
 function urlB64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -83,6 +87,12 @@ export function usePushNotifications() {
       setPermission(perm);
       if (perm !== "granted") return;
       const reg = await navigator.serviceWorker.ready;
+      // Assinatura antiga (talvez de outra chave VAPID): troca por uma nova.
+      const old = await reg.pushManager.getSubscription();
+      if (old) {
+        await supabase.from("push_subscriptions").delete().eq("user_id", user.id).eq("endpoint", old.endpoint);
+        await old.unsubscribe().catch(() => undefined);
+      }
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY) });
       const key = sub.getKey("p256dh");
       const auth = sub.getKey("auth");

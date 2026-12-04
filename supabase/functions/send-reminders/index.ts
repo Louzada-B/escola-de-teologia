@@ -11,7 +11,7 @@ const smtpUser    = Deno.env.get("SMTP_USER")!;
 const smtpPass    = Deno.env.get("SMTP_PASS")!;
 const smtpHost    = Deno.env.get("SMTP_HOST")!;
 const smtpPort    = Number(Deno.env.get("SMTP_PORT") ?? "465");
-const vapidPub    = "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
+const vapidPub    = Deno.env.get("VAPID_PUBLIC_KEY") || "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
 const vapidPriv   = Deno.env.get("VAPID_PRIVATE_KEY")!;
 
 // A chave privada VAPID pode estar guardada de dois jeitos: o valor "cru" de
