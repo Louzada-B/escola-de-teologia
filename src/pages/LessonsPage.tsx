@@ -25,6 +25,7 @@ import { fileDownloadUrl, fileExt, fileSizeLabel } from "@/lib/fileUrl";
 import { downloadIcs } from "@/lib/ics";
 import { clock, dateOnly, daysFromToday, ddmm, hm, timeRange } from "@/lib/ptDates";
 import { cn } from "@/lib/utils";
+import VideoBlock from "@/components/VideoEmbed";
 
 const MES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 const DIA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -203,76 +204,6 @@ const fmtUntil = (iso: string) => {
   const d = new Date(iso);
   return `${ddmm(d)}, ${clock(d)}`;
 };
-
-/** Endereço do player embutido (YouTube ou Vimeo); null quando o link é de outro site. */
-function embedUrl(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/);
-  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`;
-  const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
-  return null;
-}
-
-function hostLabel(url: string) {
-  try {
-    const host = new URL(url).hostname.replace(/^(www|m)\./, "");
-    if (/youtube\.com$|youtu\.be$/.test(host)) return "YouTube";
-    if (/vimeo\.com$/.test(host)) return "Vimeo";
-    return host;
-  } catch {
-    return "o site do vídeo";
-  }
-}
-
-function VideoBlock({ url, title }: { url: string; title: string }) {
-  const src = embedUrl(url);
-  if (!src) {
-    // Link de outro site: não dá para embutir com segurança, então abre em outra aba.
-    return (
-      <div className="flex items-center gap-4 rounded-xl border border-border bg-card px-[18px] py-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-primary text-gold-light">
-          <Play className="h-[18px] w-[18px]" fill="currentColor" />
-        </span>
-        <span className="flex min-w-0 flex-grow flex-col gap-[3px]">
-          <span className="text-[15px] font-semibold">Vídeo da aula</span>
-          <span className="truncate font-mono text-[11.5px] text-muted-foreground">{hostLabel(url)} · abre em outra aba</span>
-        </span>
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex h-10 shrink-0 items-center rounded-lg border border-input bg-card px-3.5 text-sm text-ink-2 transition-colors hover:bg-secondary"
-        >
-          Assistir ↗
-        </a>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="aspect-video overflow-hidden rounded-xl border border-border bg-[#0F1A30]">
-        <iframe
-          key={src}
-          src={src}
-          title={`Vídeo: ${title}`}
-          className="h-full w-full"
-          loading="lazy"
-          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      </div>
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="self-end font-mono text-[11.5px] text-muted-foreground hover:text-primary"
-      >
-        Abrir no {hostLabel(url)} ↗
-      </a>
-    </div>
-  );
-}
 
 function LessonDetail({
   a,
