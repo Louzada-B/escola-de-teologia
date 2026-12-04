@@ -81,12 +81,12 @@ Você pode ter múltiplas turmas — uma ativa por vez é o recomendado, mas o s
   {
     id: "certificados",
     group: "Alunos",
-    title: "Certificados",
-    content: `A tela de certificados mostra a elegibilidade de cada aluno com base nos quatro critérios de formação: presença em aulas (mínimo 75%), presença em aulas especiais (mínimo 20%), questionários respondidos (mínimo 75%) e TCC aprovado.
+    title: "Conclusão e certificado",
+    content: `O aluno conclui o curso quando cumpre todos os critérios: presença em aulas (mínimo 75%), presença em aulas especiais (mínimo 20%), questionários respondidos (mínimo 75%), leituras confirmadas (mínimo 75%) e TCC aprovado.
 
-Enquanto o curso estiver em andamento, o status aparece como "Em andamento". Após a última data cadastrada (última aula, aula especial ou questionário), o sistema avalia os critérios e exibe "Apto" ou "Não apto".
+Não há certificado digital. O certificado é impresso e entregue na cerimônia de formatura presencial. A lista de quem concluiu fica em Análises, na coluna "Cumpre os critérios", e pode ser exportada em planilha.
 
-Para os alunos aptos, você pode emitir e enviar os certificados em lote com um clique. Cada aluno recebe o certificado em PDF por e-mail.`,
+A data, a hora e o local da formatura são cadastrados em Turmas. O aluno vê essas informações na tela de conclusão e no calendário.`,
   },
   {
     id: "avisos",

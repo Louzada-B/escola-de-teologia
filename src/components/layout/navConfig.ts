@@ -10,7 +10,6 @@ import {
   Users,
   UserCheck,
   Megaphone,
-  Award,
   MessageSquareText,
   School,
   Upload,
@@ -99,7 +98,6 @@ export const GESTAO_NAV: NavGroup[] = [
   {
     label: "Fim do curso",
     items: [
-      { to: "/gestao/certificados", label: "Certificados", icon: Award, adminOnly: true },
       { to: "/gestao/avaliacoes", label: "Avaliações", icon: MessageSquareText, adminOnly: true },
     ],
   },

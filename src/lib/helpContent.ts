@@ -108,7 +108,7 @@ const helpContent: Record<string, HelpContent> = {
       { icon: "ti-users", title: "Alunos", description: "Convide alunos por e-mail, visualize matrículas e gerencie o acesso à turma." },
       { icon: "ti-user-check", title: "Presença", description: "Configure o local e raio de presença para cada aula." },
       { icon: "ti-school", title: "Turmas", description: "Crie e gerencie turmas. Ative ou desative para controlar o acesso dos alunos." },
-      { icon: "ti-award", title: "Certificados", description: "Visualize a elegibilidade de cada aluno e emita certificados para os aprovados." },
+      { icon: "ti-award", title: "Conclusão", description: "Veja em Análises quem cumpriu os critérios. O certificado é impresso e entregue na formatura." },
       { icon: "ti-message", title: "Avisos", description: "Publique comunicados para a turma. Você pode agendar para uma data futura." },
       { icon: "ti-file-text", title: "TCC", description: "Configure o período de entrega e acompanhe as submissões dos alunos." },
     ],

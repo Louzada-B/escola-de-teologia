@@ -8,7 +8,6 @@ import ImportDataManager from "@/components/professor/ImportDataManager";
 import TestimonialsManager from "@/components/professor/TestimonialsManager";
 import EvaluationsManager from "@/components/professor/EvaluationsManager";
 import ExtraMaterialsManager from "@/components/professor/ExtraMaterialsManager";
-import CertificatesManager from "@/components/professor/CertificatesManager";
 import StudentsManager from "@/components/professor/StudentsManager";
 import TempPasswordsManager from "@/components/professor/TempPasswordsManager";
 import { cn } from "@/lib/utils";
@@ -36,7 +35,6 @@ const NAV_GROUPS: NavGroup[] = [
       { value: "students",       label: "Alunos",              adminOnly: true },
       { value: "attendance",     label: "Presença" },
       { value: "cohorts",        label: "Turmas" },
-      { value: "certificates",   label: "Certificados",        adminOnly: true },
       { value: "temp-passwords", label: "Senhas Temporárias",  superAdminOnly: true },
     ],
   },
@@ -69,7 +67,6 @@ export function SectionContent({ value, userId }: { value: string; userId: strin
     case "extra-materials":  return <ExtraMaterialsManager userId={userId} />;
     case "import":           return <ImportDataManager userId={userId} />;
     case "students":         return <StudentsManager />;
-    case "certificates":     return <CertificatesManager />;
     case "temp-passwords":   return <TempPasswordsManager />;
     default:                 return null;
   }

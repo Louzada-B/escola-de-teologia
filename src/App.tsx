@@ -60,7 +60,6 @@ function HomeByRole() {
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "certificados", section: "certificates", adminOnly: true },
   { path: "avaliacoes", section: "evaluations", adminOnly: true },
   { path: "turmas", section: "cohorts" },
   { path: "importar", section: "import" },
@@ -119,6 +118,8 @@ const App = () => (
                 <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
                 {/* Eventos saiu do menu (04/12): aulas e prazos já entram sozinhos no calendário; a formatura fica em Turmas. */}
                 <Route path="/gestao/eventos" element={<Navigate to="/gestao/turmas" replace />} />
+                {/* Sem certificado digital (04/12): o impresso é entregue na formatura. Quem concluiu está em Análises. */}
+                <Route path="/gestao/certificados" element={<Navigate to="/gestao/analises" replace />} />
                 {GESTAO_SECTIONS.map((s) => (
                   <Route
                     key={s.path}

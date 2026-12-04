@@ -18,7 +18,6 @@ export type CourseEnd = {
   modules: number;
   lessons: number;
   graduation: Graduation | null;
-  certificateIssuedAt: string | null;
   evaluationSent: boolean;
   interested: boolean;
   exitFeedbackSent: boolean;
@@ -38,7 +37,7 @@ export function useCourseEnd() {
       setLoading(false);
       return;
     }
-    const [stats, lessonsRes, gradRes, certRes, evalRes, intRes, exitRes] = await Promise.all([
+    const [stats, lessonsRes, gradRes, evalRes, intRes, exitRes] = await Promise.all([
       computeCompletion(user.id, cohort),
       supabase
         .from("lessons")
@@ -53,7 +52,6 @@ export function useCourseEnd() {
         .order("event_date")
         .limit(1)
         .maybeSingle(),
-      supabase.from("issued_certificates").select("issued_at").eq("user_id", user.id).eq("cohort_id", cohort.id).maybeSingle(),
       supabase.from("course_evaluations").select("id").eq("user_id", user.id).eq("cohort_id", cohort.id).maybeSingle(),
       supabase.from("next_cohort_interest").select("user_id").eq("user_id", user.id).maybeSingle(),
       supabase.from("exit_feedback").select("id").eq("user_id", user.id).eq("cohort_id", cohort.id).limit(1),
@@ -68,7 +66,6 @@ export function useCourseEnd() {
       graduation: g
         ? { id: g.id, title: g.title, date: g.event_date, start: g.start_time, location: g.location, description: g.description }
         : null,
-      certificateIssuedAt: certRes.data?.issued_at ?? null,
       evaluationSent: !!evalRes.data,
       interested: !!intRes.data,
       exitFeedbackSent: (exitRes.data || []).length > 0,

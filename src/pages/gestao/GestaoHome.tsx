@@ -97,28 +97,16 @@ function buildTasks(p: Painel, active: boolean): Task[] {
       });
     }
   } else {
-    const failed = p.certificates.filter((c) => c.email_sent === false);
-    if (failed.length) {
-      const names = failed.map((c) => p.students.find((s) => s.id === c.user_id)?.name).filter(Boolean);
+    // Certificado é impresso e entregue na formatura presencial (04/12): aqui só cobra a data dela.
+    if (!p.events.some((e) => e.event_type === "formatura")) {
+      const formandos = p.students.filter((s) => s.eligible).length;
       t.push({
-        id: "cert-mail",
-        n: failed.length,
-        title: failed.length === 1 ? "Certificado com e-mail não entregue" : "Certificados com e-mail não entregue",
-        meta: `${names.slice(0, 2).join(", ")}${names.length > 2 ? "…" : ""} · confira o endereço e reenvie`,
-        cta: "Ver",
-        to: "/gestao/certificados",
-      });
-    }
-    const issued = new Set(p.certificates.map((c) => c.user_id));
-    const missing = p.students.filter((s) => s.eligible && !issued.has(s.id));
-    if (missing.length) {
-      t.push({
-        id: "cert",
-        n: missing.length,
-        title: missing.length === 1 ? "Formando sem certificado emitido" : "Formandos sem certificado emitido",
-        meta: "Concluíram o curso e ainda não têm certificado no portal",
-        cta: "Emitir",
-        to: "/gestao/certificados",
+        id: "formatura",
+        n: formandos,
+        title: "Formatura sem data cadastrada",
+        meta: `${formandos} ${formandos === 1 ? "formando" : "formandos"} não ${formandos === 1 ? "vê" : "veem"} a data da formatura no portal`,
+        cta: "Cadastrar",
+        to: "/gestao/turmas",
         urgent: true,
       });
     }
@@ -511,7 +499,6 @@ export default function GestaoHome() {
   const todayLesson = p.lessons.find((l) => l.scheduled_date === p.today && l.event_type !== "evento");
   const cardLesson = todayLesson ?? d.nextLesson;
   const in14 = new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA");
-  const issued = p.certificates.length;
   const formandos = p.students.filter((s) => s.eligible).length;
   const risk = active ? p.students.filter((s) => s.pres < MIN_PCT) : p.students.filter((s) => !s.eligible);
   const ctxLine = active
@@ -565,24 +552,24 @@ export default function GestaoHome() {
                 </span>
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-baseline justify-between">
-                    <span className="text-sm text-[#B9C0CE]">Certificados emitidos</span>
+                    <span className="text-sm text-[#B9C0CE]">Concluíram o curso</span>
                     <span className="text-[30px] font-medium tabular-nums text-white">
-                      {issued}
+                      {formandos}
                       <span className="text-base text-[#9FA8BC]"> de {p.students.length}</span>
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-[3px] bg-[#33456D]">
-                    <div className="h-1.5 bg-gold" style={{ width: `${p.students.length ? (issued / p.students.length) * 100 : 0}%` }} />
+                    <div className="h-1.5 bg-gold" style={{ width: `${p.students.length ? (formandos / p.students.length) * 100 : 0}%` }} />
                   </div>
                   <span className="text-[13px] text-[#9FA8BC]">
-                    {p.students.length - formandos} não {p.students.length - formandos === 1 ? "concluiu" : "concluíram"}
+                    {p.students.length - formandos} não {p.students.length - formandos === 1 ? "concluiu" : "concluíram"}. O certificado é entregue na formatura.
                   </span>
                 </div>
                 <Link
-                  to="/gestao/certificados"
+                  to="/gestao/analises"
                   className="flex h-11 items-center justify-center rounded-lg bg-gold text-sm font-semibold text-sidebar transition-colors hover:bg-[#D3A757]"
                 >
-                  Abrir certificados
+                  Lista de formandos
                 </Link>
                 <div className="flex flex-col gap-1 border-t border-[#33456D] pt-3 text-[13px] text-[#B9C0CE]">
                   <span>
@@ -666,12 +653,12 @@ export default function GestaoHome() {
               ? risk.length
                 ? "Alunos abaixo de 75% de presença"
                 : "Ninguém abaixo de 75% de presença"
-              : `${risk.length} ${risk.length === 1 ? "aluno" : "alunos"} sem certificado`}
+              : `${risk.length} ${risk.length === 1 ? "aluno não concluiu" : "alunos não concluíram"}`}
           </h2>
           <span className="text-[13px] text-muted-foreground">
             {active
               ? "Um contato agora costuma evitar a desistência."
-              : "Valores finais da turma. Mínimo para o certificado: 75% em presença, questionários e leituras, 20% nas aulas especiais e TCC aprovado."}
+              : "Valores finais da turma. Para concluir e receber o certificado na formatura: 75% em presença, questionários e leituras, 20% nas aulas especiais e TCC aprovado."}
           </span>
         </div>
         {risk.length > 0 && (

@@ -51,7 +51,6 @@ export type Painel = {
   tcc: { user_id: string; status: string; created_at: string; updated_at: string }[];
   tccDeadline: string | null;
   events: PEvent[];
-  certificates: { user_id: string; email_sent: boolean | null; issued_at: string }[];
   evaluations: { count: number; avg: number | null } | null;
 };
 
@@ -77,7 +76,7 @@ export function useGestaoPainel() {
     const today = localToday();
     const in14 = new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA");
 
-    const [profRes, lesRes, quizRes, tccRes, setRes, evRes, certRes, evalRes] = await Promise.all([
+    const [profRes, lesRes, quizRes, tccRes, setRes, evRes, evalRes] = await Promise.all([
       ids.length ? supabase.from("profiles").select("id, full_name, email, phone, role").in("id", ids) : Promise.resolve({ data: [] }),
       supabase
         .from("lessons")
@@ -92,10 +91,10 @@ export function useGestaoPainel() {
         .from("calendar_events")
         .select("id, title, event_date, start_time, event_type, location, cohort_id, lesson_id")
         .is("lesson_id", null)
+        .or(`cohort_id.eq.${c.id},cohort_id.is.null`)
         .gte("event_date", c.is_active ? today : c.start_date)
         .lte("event_date", c.is_active ? in14 : "9999-12-31")
         .order("event_date"),
-      supabase.from("issued_certificates").select("user_id, email_sent, issued_at").eq("cohort_id", c.id),
       supabase.from("course_evaluations").select("overall_rating").eq("cohort_id", c.id),
     ]);
 
@@ -188,7 +187,6 @@ export function useGestaoPainel() {
       tcc,
       tccDeadline: (setRes.data as { deadline: string | null } | null)?.deadline ?? null,
       events: ((evRes.data || []) as (PEvent & { cohort_id: string | null })[]).filter((e) => !e.cohort_id || e.cohort_id === c.id),
-      certificates: (certRes.data || []) as Painel["certificates"],
       evaluations: evalRes.error ? null : { count: ratings.length, avg: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null },
     });
     setLoading(false);

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Download, Loader2 } from "lucide-react";
+import { CalendarPlus, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { supabase } from "@/integrations/supabase/client";
 import EndShell from "@/components/layout/EndShell";
-import { CertificatePreview, generateCertificatePdf } from "@/components/certificate/Certificate";
 import { useCourseEnd, type CourseEnd, type Graduation } from "@/hooks/useCourseEnd";
 import { MIN_PCT, MIN_SPECIAL } from "@/lib/completion";
 import { dateOnly, daysFromToday, ddmm, hm } from "@/lib/ptDates";
@@ -335,7 +334,6 @@ function Conclusion({ data }: { data: CourseEnd }) {
   const { profile } = useAuth();
   const { cohort, stats, graduation } = data;
   const name = firstName(profile?.full_name);
-  const [downloading, setDownloading] = useState(false);
   const phase = graduation ? gradPhase(graduation) : null;
 
   const pct = (label: string, v: number, min = MIN_PCT) => {
@@ -351,18 +349,6 @@ function Conclusion({ data }: { data: CourseEnd }) {
   ];
 
   const counts = [data.modules && `${data.modules} ${data.modules === 1 ? "módulo" : "módulos"}`, data.lessons && `${data.lessons} aulas`].filter(Boolean);
-
-  async function download() {
-    if (!data.certificateIssuedAt) return;
-    setDownloading(true);
-    try {
-      const full = profile?.full_name || "";
-      const doc = await generateCertificatePdf({ fullName: full }, cohort, data.certificateIssuedAt);
-      doc.save(`Certificado - ${full} - Formação Teológica.pdf`);
-    } finally {
-      setDownloading(false);
-    }
-  }
 
   return (
     <div className="grid flex-grow grid-cols-1 items-start gap-10 px-5 pb-[72px] pt-10 sm:px-16 sm:pt-16 xl:grid-cols-[minmax(0,1fr)_520px] xl:gap-16">
@@ -412,40 +398,27 @@ function Conclusion({ data }: { data: CourseEnd }) {
       </section>
 
       <aside className="flex min-w-0 flex-col gap-5">
-        {data.certificateIssuedAt ? (
-          <div className="flex flex-col gap-4">
-            <CertificatePreview student={{ fullName: profile?.full_name || "" }} cohort={cohort} issuedAt={data.certificateIssuedAt} shadow={false} />
-            <button
-              type="button"
-              onClick={() => void download()}
-              disabled={downloading}
-              className="flex h-[52px] items-center justify-center gap-2.5 rounded-[10px] bg-primary text-base font-medium text-primary-foreground transition-colors hover:bg-[#172440] disabled:opacity-70"
-            >
-              {downloading ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Download className="h-[18px] w-[18px]" />}
-              Baixar certificado (PDF)
-            </button>
-            <span className="text-[13.5px] leading-[1.55] text-ink-3">
-              {phase === "passou"
-                ? "A versão impressa foi entregue na formatura. Esta é a mesma, em PDF, para guardar e compartilhar."
-                : phase
-                  ? "A versão impressa é entregue na formatura. Esta é a mesma, em PDF, para guardar e compartilhar."
-                  : "Esta é a versão em PDF, para guardar e compartilhar."}
-            </span>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2 rounded-xl border border-dashed border-[#D2CCBE] p-7">
-            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-gold-ink">Certificado</span>
-            <span className="text-lg font-semibold">Em preparação pela coordenação</span>
-            <span className="text-[14.5px] leading-[1.55] text-ink-3">Quando ele estiver pronto, você baixa por aqui.</span>
-          </div>
-        )}
+        {/* Sem certificado digital (04/12): o impresso é entregue na formatura presencial. */}
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-[#D2CCBE] p-7">
+          <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-gold-ink">Certificado</span>
+          <span className="text-lg font-semibold">Entregue na formatura</span>
+          <span className="text-[14.5px] leading-[1.55] text-ink-3">
+            {!graduation
+              ? "O certificado é impresso e entregue na cerimônia de formatura. A coordenação avisa a data por aqui."
+              : phase === "hoje"
+                ? "Você recebe o certificado impresso na cerimônia de hoje."
+                : phase === "passou"
+                  ? `O certificado impresso foi entregue na formatura, em ${ddmm(dateOnly(graduation.date))}. Se você não pôde ir, fale com a coordenação.`
+                  : `Você recebe o certificado impresso na formatura, em ${ddmm(dateOnly(graduation.date))}.`}
+          </span>
+        </div>
       </aside>
       <Blessing className="xl:hidden" />
     </div>
   );
 }
 
-/** No celular vem depois do certificado; no computador, embaixo dos números. */
+/** No celular vem depois do aviso do certificado; no computador, embaixo dos números. */
 function Blessing({ className }: { className: string }) {
   return (
         <figure className={cn("m-0 flex-col gap-2.5 border-t border-border pt-7", className)}>

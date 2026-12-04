@@ -33,7 +33,7 @@ const TABS: [Tab, string][] = [
   ["presenca", "Presença"],
   ["questionarios", "Questionários"],
   ["leituras", "Leituras"],
-  ["tcc", "TCC e certificados"],
+  ["tcc", "TCC e conclusão"],
 ];
 
 const sortFor = (t: Tab): SortKey => (t === "questionarios" ? "quiz" : t === "leituras" ? "read" : t === "tcc" ? "tcc" : "pres");
@@ -216,22 +216,19 @@ function Distribution({ title, students, metric, never, neverTitle }: { title: s
 function TccFunnel({ p }: { p: Painel }) {
   const N = p.students.length;
   const count = (st: PStudent["tcc"][]) => p.students.filter((s) => st.includes(s.tcc)).length;
-  const issued = new Set(p.certificates.map((c) => c.user_id));
   const steps = [
     ["Enviaram", count(["pending", "changes_requested", "approved", "rejected"])],
     ["Aguardando avaliação", count(["pending"])],
     ["Com ajustes pedidos", count(["changes_requested"])],
     ["Aprovados", count(["approved"])],
     ["Concluíram o curso", p.students.filter((s) => s.eligible).length],
-    ["Certificados emitidos", p.students.filter((s) => issued.has(s.id)).length],
   ] as const;
-  const failed = p.certificates.filter((c) => c.email_sent === false).length;
   const without = p.students.filter((s) => s.tcc === "none");
   return (
     <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card px-5 py-6 sm:px-7">
         <div className="flex flex-col gap-1">
-          <span className="text-[17px] font-semibold">Do envio ao certificado</span>
+          <span className="text-[17px] font-semibold">Do envio à conclusão</span>
           <span className="text-[13px] text-muted-foreground">
             Quantos alunos chegaram a cada etapa, de {N}
             {p.tccDeadline ? ` · prazo do TCC ${ddmm(new Date(p.tccDeadline))}` : ""}
@@ -253,14 +250,6 @@ function TccFunnel({ p }: { p: Painel }) {
           <span className="text-[13.5px] leading-normal text-[#8A3517]">{without.map((s) => s.name).join(", ")}</span>
         ) : (
           <span className="text-[13.5px] text-muted-foreground">Todos enviaram.</span>
-        )}
-        {failed > 0 && (
-          <span className="pt-2 text-[13px] text-muted-foreground">
-            {failed} {failed === 1 ? "certificado com e-mail não entregue" : "certificados com e-mail não entregue"}.{" "}
-            <Link to="/gestao/certificados" className="font-medium text-primary hover:underline">
-              Ver certificados →
-            </Link>
-          </span>
         )}
       </div>
     </section>
