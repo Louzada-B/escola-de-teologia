@@ -30,10 +30,14 @@ const vapidEmail  = `mailto:${Deno.env.get("SMTP_USER")}`;
 
 
 async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[], title: string, body: string, url: string) {
-  if (!vapidPriv) return;
+  if (!vapidPriv) {
+    console.warn("[sendPush] VAPID_PRIVATE_KEY não configurada; push não enviado");
+    return;
+  }
   const { data: subs } = await admin
     .from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", userIds);
   if (!subs?.length) return;
+  let ok = 0;
 
   const payload = JSON.stringify({ title, body, url, icon: "/pwa-192x192.png" });
   const privRaw = await getRawPrivateKey();
@@ -50,6 +54,7 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
         payload,
       });
       await admin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).eq("endpoint", sub.endpoint);
+      ok++;
     } catch (err: any) {
       console.error("[sendPush] erro:", err?.message);
       // Remove assinaturas que não existem mais (HTTP 404/410)
@@ -58,6 +63,7 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
       }
     }
   }
+  console.log(`[sendPush] ${ok}/${subs.length} aparelhos`);
 }
 
 // Assunto sem acento, sem nenhuma codificação MIME. Depois de várias
