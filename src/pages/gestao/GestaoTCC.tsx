@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
  *   rejected          → reprovado, definitivo (só a gestão reabre)
  * A decisão só grava se o envio não mudou desde que a tela carregou (outro professor
  * ou reenvio do aluno). Cada reenvio guarda a versão anterior em tcc_submission_history.
- * tcc_settings é uma linha só, para todas as turmas.
+ * Cada turma tem a sua configuração em tcc_settings (Lote G). Turma sem configuração
+ * começa com o modelo e as orientações da turma anterior, sem as datas.
  */
 
 type Status = "pending" | "changes_requested" | "approved" | "rejected";
@@ -40,7 +41,7 @@ type Sub = {
   updated_at: string;
 };
 type Version = { id: string; submission_id: string; version: number | null; file_name: string | null; file_path: string | null; status_from: string | null; feedback: string | null; reviewed_at: string | null };
-type Settings = { id: string | null; accept_from: string; deadline: string; template_path: string | null; template_name: string | null; instructions: string };
+type Settings = { id: string | null; accept_from: string; deadline: string; template_path: string | null; template_name: string | null; instructions: string; copiedFrom?: string };
 
 const LABEL: Record<Status, string> = { pending: "Aguardando", changes_requested: "Ajustes pedidos", approved: "Aprovado", rejected: "Reprovado" };
 const BADGE: Record<Status, string> = {
@@ -118,7 +119,7 @@ export default function GestaoTCC() {
         .from("tcc_submissions")
         .select("id, user_id, file_path, file_name, status, feedback, reviewed_by, reviewed_at, created_at, updated_at")
         .eq("cohort_id", selectedCohort.id),
-      supabase.from("tcc_settings").select("id, accept_from, deadline, template_path, template_name, instructions").limit(1).maybeSingle(),
+      supabase.from("tcc_settings").select("id, accept_from, deadline, template_path, template_name, instructions").eq("cohort_id", selectedCohort.id).maybeSingle(),
     ]);
     const list = (subRes.data || []) as Sub[];
     const ids = list.map((s) => s.id);
@@ -146,8 +147,24 @@ export default function GestaoTCC() {
       template_name: s?.template_name ?? null,
       instructions: s?.instructions ?? "",
     };
-    setSettings(cfg);
     setSavedSettings(cfg);
+    if (!s) {
+      // Turma nova: aproveita modelo e orientações da turma configurada por último (datas ficam em branco).
+      const { data: prev } = await supabase
+        .from("tcc_settings")
+        .select("template_path, template_name, instructions, cohorts(name)")
+        .neq("cohort_id", selectedCohort.id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (prev) {
+        cfg.template_path = prev.template_path;
+        cfg.template_name = prev.template_name;
+        cfg.instructions = prev.instructions ?? "";
+        cfg.copiedFrom = (prev.cohorts as { name: string } | null)?.name ?? "turma anterior";
+      }
+    }
+    setSettings(cfg);
   }, [selectedCohort]);
 
   useEffect(() => {
@@ -282,11 +299,13 @@ export default function GestaoTCC() {
   }
 
   async function saveConfig() {
-    if (!settings || !user) return;
+    if (!settings || !user || !selectedCohort) return;
+    if (!settings.accept_from || !settings.deadline) return toast.error("Defina a abertura e a data limite.");
     if (settings.accept_from && settings.deadline && settings.deadline <= settings.accept_from)
       return toast.error("A data limite precisa ser depois da abertura.");
     setSavingCfg(true);
     const row = {
+      cohort_id: selectedCohort.id,
       accept_from: fromLocalInput(settings.accept_from),
       deadline: fromLocalInput(settings.deadline),
       template_path: settings.template_path,
@@ -300,10 +319,14 @@ export default function GestaoTCC() {
       : await supabase.from("tcc_settings").insert(row).select("id").single();
     setSavingCfg(false);
     if (res.error) return toast.error("Não foi possível salvar", { description: res.error.message });
-    // O modelo anterior sai do armazenamento só depois de salvar o novo.
-    if (savedSettings?.template_path && savedSettings.template_path !== settings.template_path)
-      void supabase.storage.from("course-files").remove([savedSettings.template_path]);
-    const next = { ...settings, id: res.data.id };
+    // O modelo anterior sai do armazenamento só depois de salvar o novo, e só se nenhuma
+    // outra turma ainda usa o mesmo arquivo.
+    const old = savedSettings?.template_path;
+    if (old && old !== settings.template_path) {
+      const { count } = await supabase.from("tcc_settings").select("id", { count: "exact", head: true }).eq("template_path", old);
+      if (count === 0) void supabase.storage.from("course-files").remove([old]);
+    }
+    const next = { ...settings, id: res.data.id, copiedFrom: undefined };
     setSettings(next);
     setSavedSettings(next);
     toast.success("Configuração salva", { description: "Os alunos já veem as novas datas e orientações." });
@@ -330,7 +353,9 @@ export default function GestaoTCC() {
   const from = savedSettings?.accept_from ? new Date(savedSettings.accept_from) : null;
   const until = savedSettings?.deadline ? new Date(savedSettings.deadline) : null;
   const windowLine = closed
-    ? `Turma encerrada em ${selectedCohort.end_date.split("-").reverse().join("/")}`
+    ? from && until
+      ? `Envio foi de ${ddmm(from)} a ${ddmm(until)}/${until.getFullYear()} · turma encerrada`
+      : `Turma encerrada em ${selectedCohort.end_date.split("-").reverse().join("/")}`
     : !from || !until
       ? "Datas de envio ainda não definidas"
       : now < from
@@ -628,6 +653,13 @@ export default function GestaoTCC() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="flex flex-col gap-5 rounded-xl border border-border bg-card px-5 py-6 sm:px-7">
+            {!settings.id && (
+              <p className="m-0 rounded-lg bg-[#F7EEDC] px-3.5 py-3 text-[13.5px] leading-normal text-[#5A4214]">
+                {settings.copiedFrom
+                  ? `Esta turma ainda não tem configuração de TCC. Modelo e orientações vieram da ${settings.copiedFrom}: defina as datas e salve. Até salvar, os alunos veem o envio fechado.`
+                  : "Esta turma ainda não tem configuração de TCC. Até salvar, os alunos veem o envio fechado."}
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className={labelCls}>
                 Envio abre em
@@ -689,7 +721,7 @@ export default function GestaoTCC() {
               <span className="text-[13px] leading-normal text-ink-3">
                 Datas, modelo e orientações aparecem exatamente como configurado aqui. O envio é recusado fora dessas datas.
               </span>
-              <span className="pt-1 text-xs leading-normal text-muted-foreground">Esta configuração é única: vale para a turma em andamento.</span>
+              <span className="pt-1 text-xs leading-normal text-muted-foreground">Vale só para {selectedCohort.name}. Cada turma tem as próprias datas, modelo e orientações.</span>
             </div>
           </aside>
         </div>

@@ -478,47 +478,43 @@ async function remindAttendance(admin: ReturnType<typeof createClient>, conn: Co
 async function remindTCC(admin: ReturnType<typeof createClient>, conn: ConnHolder) {
   const now = new Date();
 
-  const { data: settings } = await admin
-    .from("tcc_settings").select("deadline").limit(1).maybeSingle();
+  // Cada turma tem o seu prazo (Lote G). Só avisa entre 3h45 e 4h15 do prazo de cada turma ativa.
+  const { data: settingsRows } = await admin
+    .from("tcc_settings").select("cohort_id, deadline, cohorts!inner(is_active)").eq("cohorts.is_active", true);
 
-  const deadlineStr = (settings as any)?.deadline;
-  if (!deadlineStr) return { sent: 0 };
+  const dueCohorts = ((settingsRows || []) as any[]).filter((r) => {
+    if (!r.deadline) return false;
+    const diffHours = (new Date(r.deadline).getTime() - now.getTime()) / (1000 * 60 * 60);
+    return diffHours >= 3.75 && diffHours <= 4.25;
+  });
+  if (!dueCohorts.length) return { sent: 0 };
+  const deadlineOf = new Map<string, Date>(dueCohorts.map((r) => [r.cohort_id, new Date(r.deadline)]));
+  const cohortIds = [...deadlineOf.keys()];
 
-  const deadline = new Date(deadlineStr);
-  const diffHours = (deadline.getTime() - now.getTime()) / (1000 * 60 * 60);
-
-  // Só avisa quando estiver entre 3h45 e 4h15 do prazo
-  if (diffHours < 3.75 || diffHours > 4.25) return { sent: 0 };
-
-  // Alunos ativos sem TCC enviado
-  const { data: cohortStudents } = await admin
-    .from("cohort_students")
-    .select("user_id, cohort_id, cohorts!inner(is_active)")
-    .eq("cohorts.is_active", true);
-
-  if (!cohortStudents?.length) return { sent: 0 };
-
-  const { data: submissions } = await admin
-    .from("tcc_submissions").select("user_id");
-
-  const submittedIds = new Set((submissions || []).map((s: any) => s.user_id));
-  const pendingStudentIds = (cohortStudents || [])
-    .filter((cs: any) => !submittedIds.has(cs.user_id))
-    .map((cs: any) => cs.user_id);
+  // Alunos dessas turmas sem TCC enviado na própria turma
+  const [{ data: cohortStudents }, { data: submissions }] = await Promise.all([
+    admin.from("cohort_students").select("user_id, cohort_id").in("cohort_id", cohortIds),
+    admin.from("tcc_submissions").select("user_id, cohort_id").in("cohort_id", cohortIds),
+  ]);
+  const submitted = new Set((submissions || []).map((s: any) => `${s.cohort_id}:${s.user_id}`));
+  const deadlineByStudent = new Map<string, Date>();
+  (cohortStudents || []).forEach((cs: any) => {
+    if (!submitted.has(`${cs.cohort_id}:${cs.user_id}`)) deadlineByStudent.set(cs.user_id, deadlineOf.get(cs.cohort_id)!);
+  });
+  const pendingStudentIds = [...deadlineByStudent.keys()];
 
   if (!pendingStudentIds.length) return { sent: 0 };
 
   const { data: profiles } = await admin
     .from("profiles").select("id, full_name, email").in("id", pendingStudentIds);
 
-  const deadlineFmt = deadline.toLocaleString("pt-BR", {
-    day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
-  });
-
   let sent = 0;
   const emailsSent: string[] = [];
   for (const profile of (profiles || [])) {
     if (!profile.email) continue;
+    const deadlineFmt = deadlineByStudent.get(profile.id)!.toLocaleString("pt-BR", {
+      day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
+    });
     const body = `
       <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 16px;">
         Ol\u00e1, <strong style="color:#1a2e52;">${profile.full_name || "aluno(a)"}</strong>!

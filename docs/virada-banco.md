@@ -13,8 +13,9 @@ Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no
 | `20261203230000_redesign_lote_c2_permissoes_funcoes.sql` | Tira permissão de execução das funções de gatilho |
 | `20261203240000_redesign_lote_c3_agendamentos_vault.sql` | `invoke_send_reminders()` lê a URL e a chave do Vault; os 5 agendamentos passam a usá-la |
 | `20261203250000_redesign_lote_e_questionarios_seguros.sql` | Questionários seguros (ver abaixo) |
-| `20261204100000_redesign_lote_d_tcc_status_prazo.sql` | **Ainda não aplicado no staging** — só na virada. TCC: status novos e prazo conferido no banco (ver abaixo) |
 | `20261204120000_redesign_lote_f_texto_da_leitura.sql` | Marca o texto da leitura das aulas existentes (ver abaixo). No staging não mudou nada (já estava marcado) |
+| `20261204130000_redesign_lote_g_tcc_por_turma.sql` | Configuração do TCC por turma (ver abaixo) |
+| `20261204140000_redesign_lote_d_tcc_status_prazo.sql` | **Ainda não aplicado no staging** — só na virada, depois do Lote G. TCC: status novos e prazo conferido no banco (ver abaixo) |
 
 O registro de tentativas de leitura e questionário pedido no diagnóstico já existe em produção (`activity_attempts`); não há migração para isso.
 
@@ -45,6 +46,16 @@ Fica para a virada porque a gestão atual ainda usa "reprovar" para "pode reenvi
 
 Testado no staging numa transação desfeita no fim (nada ficou gravado): envio antes da abertura e depois do prazo bloqueados; status forjado pelo aluno volta para `pending`; reenvio depois de ajustes funciona; depois de reprovado, nada muda; histórico registrado.
 
+## Lote G — TCC por turma (pedido em 04/12)
+
+Antes, `tcc_settings` tinha uma linha só para todas as turmas: mudar o prazo de uma mudava o de todas, e a turma encerrada não guardava as próprias datas. Agora `tcc_settings.cohort_id` é obrigatório e único: cada turma tem as suas datas, modelo e orientações. A linha existente passa para a turma ativa (mais de uma ativa: cada uma recebe uma cópia; nenhuma ativa: a de início mais recente).
+
+- Telas do aluno (TCC, painel e agenda), painel da gestão e a gestão do TCC leem a configuração da turma.
+- Turma sem configuração: a gestão abre com o modelo e as orientações da turma configurada por último, datas em branco; até salvar, o envio fica fechado para o aluno. O arquivo do modelo só é apagado quando nenhuma turma o usa mais.
+- O lembrete de 4 horas antes do prazo (`send-reminders`) passou a ser por turma, e só conta envio da própria turma (antes, um envio de turma antiga contava como entregue).
+- O Lote D foi renomeado para rodar depois do G e confere o prazo da turma do envio. Testado de novo no staging numa transação desfeita (nada gravado): envio antes da abertura barrado, status forjado volta para `pending`, troca de arquivo depois do prazo barrada.
+- A gestão antiga do TCC não cria mais configuração (falta a turma); ela foi removida da branch `redesign`.
+
 ## Push com conteúdo (04/12)
 
 Falha que também vale para a produção: a `send-reminders` mandava o push vazio, então todo aluno via só "Você tem uma nova notificação." e o toque abria a página padrão. A versão da branch `redesign` criptografa título, texto e link (aes128gcm, RFC 8291), com links diretos para o questionário e a leitura, e apaga do banco os aparelhos que o serviço de push dá como inexistentes (404/410). Conferido com o decodificador independente usado pela biblioteca `web-push`.
@@ -60,7 +71,7 @@ A migração marca, em cada aula com leitura e nada marcado, o único arquivo cu
 ## Passos na produção, no dia da virada
 
 1. Criar no Vault da produção os segredos `project_url` e `service_role_key` (a chave entra pelo painel do Supabase, não por conversa nem por arquivo).
-2. Rodar as migrações acima, na ordem.
+2. Rodar as migrações acima, na ordem (o Lote D depois do Lote G).
 3. Conferir os agendamentos: `reminder-attendance` e `reminder-reading-pending` hoje falham na produção; depois do Lote C3 os cinco usam o Vault. Tirar dos comandos antigos a chave que está escrita no próprio agendamento.
 4. Publicar as funções `invite-student`, `resend-welcome` e `send-reminders` da branch `redesign`. A `send-reminders` de hoje aceita chamada sem login; a nova só aceita o agendador e a gestão. Publicar com os arquivos de verdade (`index.ts`, `webpush.ts` e `../_shared/*`), não com o atalho de importar do GitHub usado no staging. Conferir que `VAPID_PRIVATE_KEY` existe nos segredos. A nova também avisa o aluno quando o TCC é avaliado (lembrete `tcc_review`, chamado pela tela de TCC da gestão; o título vem do status gravado e só o dono do envio recebe).
 5. Avisar a turma de que quem ainda usa a senha provisória vai ter que criar uma senha no próximo login.

@@ -1,6 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
 import ModulesManager from "@/components/professor/ModulesManager";
-import ReadingsManager from "@/components/professor/ReadingsManager";
 import AnnouncementsManager from "@/components/professor/AnnouncementsManager";
 import EventsManager from "@/components/professor/EventsManager";
 import QuizzesManager from "@/components/professor/QuizzesManager";
@@ -11,7 +10,6 @@ import ImportDataManager from "@/components/professor/ImportDataManager";
 import TestimonialsManager from "@/components/professor/TestimonialsManager";
 import EvaluationsManager from "@/components/professor/EvaluationsManager";
 import ExtraMaterialsManager from "@/components/professor/ExtraMaterialsManager";
-import TCCManager from "@/components/professor/TCCManager";
 import CertificatesManager from "@/components/professor/CertificatesManager";
 import StudentsManager from "@/components/professor/StudentsManager";
 import TempPasswordsManager from "@/components/professor/TempPasswordsManager";
@@ -65,7 +63,6 @@ const NAV_GROUPS: NavGroup[] = [
 export function SectionContent({ value, userId }: { value: string; userId: string }) {
   switch (value) {
     case "modules":          return <ModulesManager userId={userId} />;
-    case "readings":         return <ReadingsManager />;
     case "announcements":    return <AnnouncementsManager userId={userId} />;
     case "events":           return <EventsManager userId={userId} />;
     case "quizzes":          return <QuizzesManager userId={userId} />;
@@ -75,7 +72,6 @@ export function SectionContent({ value, userId }: { value: string; userId: strin
     case "testimonials":     return <TestimonialsManager userId={userId} />;
     case "evaluations":      return <EvaluationsManager />;
     case "extra-materials":  return <ExtraMaterialsManager userId={userId} />;
-    case "tcc":              return <TCCManager userId={userId} />;
     case "import":           return <ImportDataManager userId={userId} />;
     case "students":         return <StudentsManager />;
     case "certificates":     return <CertificatesManager />;

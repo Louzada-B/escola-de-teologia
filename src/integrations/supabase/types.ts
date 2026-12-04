@@ -1050,6 +1050,7 @@ export type Database = {
       tcc_settings: {
         Row: {
           accept_from: string | null
+          cohort_id: string
           deadline: string | null
           id: string
           instructions: string | null
@@ -1060,6 +1061,7 @@ export type Database = {
         }
         Insert: {
           accept_from?: string | null
+          cohort_id: string
           deadline?: string | null
           id?: string
           instructions?: string | null
@@ -1070,6 +1072,7 @@ export type Database = {
         }
         Update: {
           accept_from?: string | null
+          cohort_id?: string
           deadline?: string | null
           id?: string
           instructions?: string | null
@@ -1078,7 +1081,15 @@ export type Database = {
           updated_at?: string
           updated_by?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tcc_settings_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: true
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tcc_submission_history: {
         Row: {

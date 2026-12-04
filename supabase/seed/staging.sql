@@ -201,8 +201,8 @@ BEGIN
     ('Palestra: como estudar a Bíblia', 'Vídeo complementar ao módulo de Bibliologia.', 'video', 'https://www.example.com/video-complementar', 'video', v_prof, now() - interval '20 days', 2),
     ('Glossário de termos teológicos', 'Material novo para consulta durante o curso.', 'link', 'https://www.example.com/glossario', 'referencia', v_prof, now() - interval '2 days', 3);
 
-  INSERT INTO public.tcc_settings (accept_from, deadline, instructions, updated_by)
-  VALUES (TIMESTAMPTZ '2027-01-04 00:00-03', TIMESTAMPTZ '2027-02-08 23:59-03',
+  INSERT INTO public.tcc_settings (cohort_id, accept_from, deadline, instructions, updated_by)
+  VALUES (v_c_ativa, TIMESTAMPTZ '2027-01-04 00:00-03', TIMESTAMPTZ '2027-02-08 23:59-03',
     'Envie o TCC em PDF, de 8 a 15 páginas, seguindo o modelo da Escola.', v_prof);
 END
 $seed$;

@@ -87,7 +87,7 @@ export function useGestaoPainel() {
         .order("scheduled_date"),
       supabase.from("quizzes").select("id, title, lesson_id, available_from, available_until, counts_for_completion"),
       supabase.from("tcc_submissions").select("user_id, status, created_at, updated_at").eq("cohort_id", c.id),
-      supabase.from("tcc_settings").select("deadline").limit(1).maybeSingle(),
+      supabase.from("tcc_settings").select("deadline").eq("cohort_id", c.id).maybeSingle(),
       supabase
         .from("calendar_events")
         .select("id, title, event_date, start_time, event_type, location, cohort_id, lesson_id")

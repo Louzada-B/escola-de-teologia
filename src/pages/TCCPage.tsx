@@ -173,8 +173,16 @@ export default function TCCPage() {
     setLoadError(false);
     try {
       const today = new Date().toLocaleDateString("en-CA");
+      let cid = selectedCohort?.id ?? null;
+      if (!cid) {
+        const { data } = await supabase.from("cohort_students").select("cohort_id").eq("user_id", user.id).limit(1).maybeSingle();
+        cid = data?.cohort_id ?? null;
+      }
+      // Cada turma tem a sua configuração (datas, modelo e orientações).
       const [setRes, evRes] = await Promise.all([
-        supabase.from("tcc_settings").select("accept_from, deadline, template_path, template_name, instructions").limit(1).maybeSingle(),
+        cid
+          ? supabase.from("tcc_settings").select("accept_from, deadline, template_path, template_name, instructions").eq("cohort_id", cid).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
         supabase.from("calendar_events").select("id, title, event_date, start_time, location, cohort_id").gte("event_date", today).order("event_date"),
       ]);
       if (setRes.error) throw setRes.error;
@@ -183,11 +191,6 @@ export default function TCCPage() {
         (evRes.data || []).filter((e) => /tcc/i.test(e.title) && (!e.cohort_id || e.cohort_id === selectedCohort?.id)).slice(0, 2),
       );
 
-      let cid = selectedCohort?.id ?? null;
-      if (!cid) {
-        const { data } = await supabase.from("cohort_students").select("cohort_id").eq("user_id", user.id).limit(1).maybeSingle();
-        cid = data?.cohort_id ?? null;
-      }
       setCohortId(cid);
       if (cid) {
         const { data, error: e } = await supabase

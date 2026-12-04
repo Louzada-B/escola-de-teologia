@@ -6,7 +6,8 @@
 --    reenviar" e viram changes_requested.
 -- 2. O aluno só altera o próprio envio quando está pending ou changes_requested.
 -- 3. Prazo conferido no banco: aluno só cria ou substitui o envio dentro da janela
---    de tcc_settings (accept_from até deadline, com 2 minutos de tolerância).
+--    de tcc_settings da turma (accept_from até deadline, com 2 minutos de tolerância).
+--    Depende do Lote G (tcc_settings.cohort_id): rodar depois dele.
 --    Antes, só a tela conferia a data.
 -- 4. O aluno não escolhe o status nem apaga a avaliação: todo envio do aluno
 --    volta para pending, sem comentário e sem avaliador.
@@ -52,7 +53,11 @@ BEGIN
     RAISE EXCEPTION 'tcc_not_owner' USING ERRCODE = '42501';
   END IF;
 
-  SELECT accept_from, deadline INTO v_from, v_until FROM tcc_settings LIMIT 1;
+  -- Janela da turma do envio (Lote G: uma configuração por turma). Na troca de
+  -- arquivo vale a turma original, que o aluno não pode mudar.
+  SELECT accept_from, deadline INTO v_from, v_until
+  FROM tcc_settings
+  WHERE cohort_id = CASE WHEN TG_OP = 'UPDATE' THEN OLD.cohort_id ELSE NEW.cohort_id END;
   IF v_from IS NULL OR v_until IS NULL THEN
     RAISE EXCEPTION 'tcc_dates_not_set' USING ERRCODE = 'P0001', HINT = 'As datas de envio do TCC ainda não foram definidas.';
   END IF;

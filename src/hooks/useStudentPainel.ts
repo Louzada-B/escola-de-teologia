@@ -119,7 +119,9 @@ export function useStudentPainel() {
         .select("id, title, event_date, event_type, start_time, cohort_id, lesson_id")
         .gte("event_date", today)
         .lte("event_date", in14),
-      supabase.from("tcc_settings").select("accept_from, deadline").limit(1).maybeSingle(),
+      selectedCohort
+        ? supabase.from("tcc_settings").select("accept_from, deadline").eq("cohort_id", selectedCohort.id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
       selectedCohort
         ? supabase.from("tcc_submissions").select("status, feedback").eq("user_id", user.id).eq("cohort_id", selectedCohort.id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),

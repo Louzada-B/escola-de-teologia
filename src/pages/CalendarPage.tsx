@@ -85,7 +85,7 @@ function useCalendarItems() {
         supabase.from("quizzes").select("id, title, lesson_id, available_from, available_until, lessons(scheduled_date)"),
         supabase.from("quiz_responses").select("quiz_id").eq("user_id", user.id),
         supabase.from("reading_confirmations").select("lesson_id").eq("user_id", user.id),
-        supabase.from("tcc_settings").select("accept_from, deadline").limit(1).maybeSingle(),
+        c ? supabase.from("tcc_settings").select("accept_from, deadline").eq("cohort_id", c.id).maybeSingle() : Promise.resolve({ data: null }),
         c ? supabase.from("tcc_submissions").select("status").eq("user_id", user.id).eq("cohort_id", c.id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
 
