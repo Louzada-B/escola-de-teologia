@@ -14,17 +14,20 @@ const smtpPort    = Number(Deno.env.get("SMTP_PORT") ?? "465");
 const vapidPub    = "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
 const vapidPriv   = Deno.env.get("VAPID_PRIVATE_KEY")!;
 
-// Extrai raw private key d via PKCS8 -> JWK
+// A chave privada VAPID pode estar guardada de dois jeitos: o valor "cru" de
+// 32 bytes (o que geradores como o do web-push mostram) ou em PKCS#8. Os dois
+// viram o "d" em base64url que a assinatura usa.
 async function getRawPrivateKey(): Promise<string> {
-  const pad = "=".repeat((4 - (vapidPriv.length % 4)) % 4);
-  const b64 = (vapidPriv + pad).replace(/-/g, "+").replace(/_/g, "/");
-  const der = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-  const key = await crypto.subtle.importKey(
-    "pkcs8", der.buffer,
-    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]
-  );
+  const clean = vapidPriv.trim().replace(/^-----[^-]+-----|-----[^-]+-----$/g, "").replace(/\s+/g, "");
+  const pad = "=".repeat((4 - (clean.length % 4)) % 4);
+  const b64 = (clean + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+  if (bytes.length === 32) {
+    return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  }
+  const key = await crypto.subtle.importKey("pkcs8", bytes.buffer, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
   const jwk = await crypto.subtle.exportKey("jwk", key) as JsonWebKey;
-  return jwk.d!; // raw 32-byte private scalar in base64url
+  return jwk.d!;
 }
 const vapidEmail  = `mailto:${Deno.env.get("SMTP_USER")}`;
 
@@ -40,7 +43,13 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
   let ok = 0;
 
   const payload = JSON.stringify({ title, body, url, icon: "/pwa-192x192.png" });
-  const privRaw = await getRawPrivateKey();
+  let privRaw: string;
+  try {
+    privRaw = await getRawPrivateKey();
+  } catch (err: any) {
+    console.error("[sendPush] VAPID_PRIVATE_KEY em formato inválido (esperado: 32 bytes em base64url ou PKCS#8):", err?.message);
+    return;
+  }
 
   for (const sub of subs) {
     try {
