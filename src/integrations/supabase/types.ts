@@ -1215,6 +1215,12 @@ export type Database = {
     Functions: {
       has_temp_password: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
+      student_quiz: { Args: { p_quiz_id: string }; Returns: Json }
+      student_quiz_summaries: {
+        Args: never
+        Returns: { quiz_id: string; total: number; types: Json }[]
+      }
+      submit_quiz: { Args: { p_answers: Json; p_quiz_id: string }; Returns: Json }
     }
     Enums: {
       app_role: "professor" | "aluno" | "admin"
