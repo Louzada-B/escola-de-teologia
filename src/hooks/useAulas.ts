@@ -57,6 +57,8 @@ export type Aula = {
   absent: boolean;
   quiz: QuizInfo;
   reading: ReadingInfo;
+  readingConfirmedAt: string | null;
+  readingIsNext: boolean; // é a próxima leitura (a única que dá para confirmar ou desmarcar)
 };
 
 export type AulaModule = { id: string; name: string; description: string | null; aulas: Aula[]; done: number; total: number };
@@ -102,7 +104,7 @@ export function useAulas() {
         .order("scheduled_date")
         .order("start_time"),
       supabase.from("attendance_records").select("lesson_id").eq("user_id", user.id),
-      supabase.from("reading_confirmations").select("lesson_id").eq("user_id", user.id),
+      supabase.from("reading_confirmations").select("lesson_id, confirmed_at").eq("user_id", user.id),
       supabase.from("quizzes").select("id, lesson_id, available_from, available_until"),
       supabase.from("quiz_responses").select("quiz_id").eq("user_id", user.id),
     ]);
@@ -116,7 +118,8 @@ export function useAulas() {
       !!d && (!selectedCohort || (d >= selectedCohort.start_date && d <= selectedCohort.end_date));
     const lessons = ((lesRes.data || []) as unknown as LessonRow[]).filter((l) => l.module_id && inCohort(l.scheduled_date));
     const attended = new Set((attRes.data || []).map((r) => r.lesson_id));
-    const confirmed = new Set((readRes.data || []).map((r) => r.lesson_id));
+    const confirmedAt = new Map((readRes.data || []).map((r) => [r.lesson_id, r.confirmed_at as string | null]));
+    const confirmed = new Set(confirmedAt.keys());
     const answered = new Set((respRes.data || []).map((r) => r.quiz_id));
     const quizByLesson = new Map<string, QuizRow>();
     for (const q of (quizRes.data || []) as QuizRow[]) if (q.lesson_id && !quizByLesson.has(q.lesson_id)) quizByLesson.set(q.lesson_id, q);
@@ -182,6 +185,8 @@ export function useAulas() {
           absent: passed && mandatory && !present,
           quiz,
           reading,
+          readingConfirmedAt: confirmedAt.get(l.id) ?? null,
+          readingIsNext: l.id === nextReadingId,
         };
       });
       return {

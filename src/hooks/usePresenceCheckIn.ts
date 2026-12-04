@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
-import { logAttendanceAttempt, friendlyError, newAttemptId } from "@/lib/attemptLog";
+import { flushAttemptQueue, logAttendanceAttempt, friendlyError, newAttemptId } from "@/lib/attemptLog";
 
 /**
  * Registro de presença do aluno. Saiu da antiga tela "Presença" (que não existe
@@ -65,6 +65,11 @@ export function usePresenceCheckIn() {
   const { selectedCohort } = useCohort();
   const [busy, setBusy] = useState(false);
   const attemptId = useRef("");
+
+  // Reenvia tentativas que ficaram na fila sem internet (fazia isso a antiga tela Presença).
+  useEffect(() => {
+    if (user) void flushAttemptQueue(user.id);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const log = (
     lessonId: string,
