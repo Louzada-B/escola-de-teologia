@@ -14,6 +14,7 @@ Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no
 | `20261203240000_redesign_lote_c3_agendamentos_vault.sql` | `invoke_send_reminders()` lê a URL e a chave do Vault; os 5 agendamentos passam a usá-la |
 | `20261203250000_redesign_lote_e_questionarios_seguros.sql` | Questionários seguros (ver abaixo) |
 | `20261204100000_redesign_lote_d_tcc_status_prazo.sql` | **Ainda não aplicado no staging** — só na virada. TCC: status novos e prazo conferido no banco (ver abaixo) |
+| `20261204120000_redesign_lote_f_texto_da_leitura.sql` | Marca o texto da leitura das aulas existentes (ver abaixo). No staging não mudou nada (já estava marcado) |
 
 O registro de tentativas de leitura e questionário pedido no diagnóstico já existe em produção (`activity_attempts`); não há migração para isso.
 
@@ -43,6 +44,12 @@ Fica para a virada porque a gestão atual ainda usa "reprovar" para "pode reenvi
 - Admin e professor não passam por essas checagens.
 
 Testado no staging numa transação desfeita no fim (nada ficou gravado): envio antes da abertura e depois do prazo bloqueados; status forjado pelo aluno volta para `pending`; reenvio depois de ajustes funciona; depois de reprovado, nada muda; histórico registrado.
+
+## Lote F — texto da leitura (04/12)
+
+A tela nova de Leitura só oferece para download o arquivo marcado como texto da leitura (`lesson_files.is_reading`), e o portal antigo nunca marcou. Na produção (consulta de 04/12): 17 aulas com leitura, 16 com dois arquivos (o slide, "02. Bibliologia.pdf", e o texto, "Cap. 01 - ..." ou "Leitura 01 _ ..."), 1 sem arquivo.
+
+A migração marca, em cada aula com leitura e nada marcado, o único arquivo cujo nome começa com "Cap" ou "Leitura". Conferido contra os 34 nomes da produção: marca os 16 textos e nenhum slide. Depois da virada, conferir em Módulos e aulas › "Com pendências": deve sobrar só a aula sem arquivo. A gestão nova usa a mesma regra ao enviar arquivo novo.
 
 ## Passos na produção, no dia da virada
 

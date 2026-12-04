@@ -48,6 +48,8 @@ type Draft = {
 type QuizRef = { id: string; lesson_id: string | null; available_from: string | null; available_until: string | null };
 
 const NEW = "nova";
+/** Mesmo padrão do Lote F: nome que começa com "Cap" ou "Leitura" é o texto da leitura. */
+const READING_NAME = /^\s*(cap(\.|ítulo|itulo)?\s|cap\.|leitura\s)/i;
 const TYPES: [string, string][] = [
   ["aula", "Aula"],
   ["aula_especial", "Aula especial"],
@@ -311,8 +313,10 @@ export default function GestaoAulas() {
         toast.error(`Não foi possível enviar "${file.name}"`, { description: upErr.message });
         continue;
       }
-      // O primeiro arquivo de uma aula com leitura vira o texto da leitura.
-      const makeReading = !!editing.required_reading && !editing.lesson_files.some((f) => f.is_reading) && arr.length === 1;
+      // Arquivo com cara de texto ("Cap. 01 - ...", "Leitura 02 _ ...") numa aula com leitura
+      // ainda sem texto marcado já entra marcado. Slides ("02. Bibliologia.pdf") não.
+      const makeReading =
+        !!editing.required_reading && !editing.lesson_files.some((f) => f.is_reading) && READING_NAME.test(file.name) && arr.filter((f) => READING_NAME.test(f.name)).length === 1;
       const { error } = await supabase.from("lesson_files").insert({
         lesson_id: editing.id,
         file_name: file.name,
