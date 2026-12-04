@@ -47,7 +47,10 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
   try {
     privRaw = await getRawPrivateKey();
   } catch (err: any) {
-    console.error("[sendPush] VAPID_PRIVATE_KEY em formato inválido (esperado: 32 bytes em base64url ou PKCS#8):", err?.message);
+    // Só o formato, nunca o valor.
+    const v = vapidPriv.trim();
+    const shape = v.startsWith("{") ? "JSON" : v.startsWith("-----") ? "PEM" : /^[A-Za-z0-9_\-+/=]+$/.test(v) ? "base64" : "outro";
+    console.error(`[sendPush] VAPID_PRIVATE_KEY em formato inválido (${shape}, ${v.length} caracteres; esperado: 32 bytes em base64url ou PKCS#8):`, err?.message);
     return;
   }
 
