@@ -222,20 +222,11 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      {isImpersonating && (
-        <div className="z-50 flex shrink-0 items-center justify-between gap-3 border-b border-gold-line bg-gold-tint px-4 py-2 text-sm text-foreground">
-          <span>
-            Você está vendo o portal como <strong className="font-semibold">{impersonatedName}</strong>
-          </span>
-          <button type="button" onClick={() => stopImpersonation()} className="shrink-0 font-medium text-primary hover:text-gold-dark">
-            Voltar para a gestão
-          </button>
-        </div>
-      )}
-
       <div className="flex min-h-0 flex-1">
-        {/* Menu lateral (desktop): sempre da altura da tela; só a lista de itens rola se faltar espaço. */}
-        <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col bg-sidebar px-4 pb-5 pt-7 text-sidebar-foreground lg:flex">
+        {/* Menu lateral (desktop): fixo na tela; só a lista de itens rola se faltar espaço.
+            Fixo e não "sticky": as gavetas (avisos, leitura) travam a rolagem da página ao abrir,
+            e um menu sticky voltava para o topo do documento, como se a página tivesse rolado. */}
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col bg-sidebar px-4 pb-5 pt-7 text-sidebar-foreground lg:flex">
           <div className={cn("flex items-center gap-3 px-2", area === "aluno" ? "pb-7" : "pb-3.5")}>
             <Monogram />
             <div className="flex flex-col gap-0.5">
@@ -263,7 +254,18 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:pl-[248px]">
+          {isImpersonating && (
+            <div className="z-50 flex shrink-0 items-center justify-between gap-3 border-b border-gold-line bg-gold-tint px-4 py-2 text-sm text-foreground">
+              <span>
+                Você está vendo o portal como <strong className="font-semibold">{impersonatedName}</strong>
+              </span>
+              <button type="button" onClick={() => stopImpersonation()} className="shrink-0 font-medium text-primary hover:text-gold-dark">
+                Voltar para a gestão
+              </button>
+            </div>
+          )}
+
           {/* Cabeçalho desktop */}
           <header className="hidden h-16 shrink-0 items-center justify-between border-b border-border px-14 lg:flex">
             <div className="flex items-center gap-2.5 font-mono text-xs tracking-[0.04em] text-muted-foreground">
