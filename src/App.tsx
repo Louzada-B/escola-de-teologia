@@ -17,7 +17,7 @@ import ReadingPage from "./pages/ReadingPage";
 import CalendarPage from "./pages/CalendarPage";
 import QuizzesPage from "./pages/QuizzesPage";
 import ProfilePage from "./pages/ProfilePage";
-import AnalyticsPage from "./pages/AnalyticsPage";
+import GestaoAnalises from "./pages/gestao/GestaoAnalises";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
@@ -107,7 +107,7 @@ const App = () => (
 
                 {/* Gestão */}
                 <Route path="/gestao" element={<Gestao><GestaoHome /></Gestao>} />
-                <Route path="/gestao/analises" element={<Gestao adminOnly><AnalyticsPage /></Gestao>} />
+                <Route path="/gestao/analises" element={<Gestao adminOnly><GestaoAnalises /></Gestao>} />
                 <Route path="/gestao/perfil" element={<Gestao><ProfilePage /></Gestao>} />
                 {GESTAO_SECTIONS.map((s) => (
                   <Route
