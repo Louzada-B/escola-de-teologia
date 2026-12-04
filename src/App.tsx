@@ -21,6 +21,7 @@ import GestaoAnalises from "./pages/gestao/GestaoAnalises";
 import GestaoAulas from "./pages/gestao/GestaoAulas";
 import GestaoQuestionarios from "./pages/gestao/GestaoQuestionarios";
 import GestaoMateriais from "./pages/gestao/GestaoMateriais";
+import GestaoAlunos from "./pages/gestao/GestaoAlunos";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
@@ -55,8 +56,6 @@ function HomeByRole() {
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "alunos", section: "students", adminOnly: true },
-  { path: "ver-como-aluno", section: "students", adminOnly: true },
   { path: "presenca", section: "attendance" },
   { path: "leituras", section: "readings" },
   { path: "tcc", section: "tcc" },
@@ -65,7 +64,6 @@ const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] 
   { path: "certificados", section: "certificates", adminOnly: true },
   { path: "avaliacoes", section: "evaluations", adminOnly: true },
   { path: "turmas", section: "cohorts" },
-  { path: "senhas-temporarias", section: "temp-passwords" },
   { path: "importar", section: "import" },
 ];
 
@@ -112,6 +110,10 @@ const App = () => (
                 <Route path="/gestao/aulas" element={<Gestao><GestaoAulas /></Gestao>} />
                 <Route path="/gestao/questionarios" element={<Gestao><GestaoQuestionarios /></Gestao>} />
                 <Route path="/gestao/materiais" element={<Gestao><GestaoMateriais /></Gestao>} />
+                <Route path="/gestao/alunos" element={<Gestao adminOnly><GestaoAlunos /></Gestao>} />
+                <Route path="/gestao/ver-como-aluno" element={<Gestao adminOnly><GestaoAlunos /></Gestao>} />
+                {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
+                <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
                 {GESTAO_SECTIONS.map((s) => (
                   <Route
                     key={s.path}

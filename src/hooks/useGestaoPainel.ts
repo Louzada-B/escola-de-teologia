@@ -24,6 +24,7 @@ export type PQuiz = { id: string; title: string; lesson_id: string | null; avail
 export type PStudent = {
   id: string;
   name: string;
+  email: string | null;
   phone: string | null;
   pres: number;
   quiz: number;
@@ -75,7 +76,7 @@ export function useGestaoPainel() {
     const in14 = new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA");
 
     const [profRes, lesRes, quizRes, tccRes, setRes, evRes, certRes, evalRes] = await Promise.all([
-      ids.length ? supabase.from("profiles").select("id, full_name, phone, role").in("id", ids) : Promise.resolve({ data: [] }),
+      ids.length ? supabase.from("profiles").select("id, full_name, email, phone, role").in("id", ids) : Promise.resolve({ data: [] }),
       supabase
         .from("lessons")
         .select("id, title, scheduled_date, start_time, end_time, event_type, mandatory_attendance, required_reading, module_id, professor_name")
@@ -143,7 +144,7 @@ export function useGestaoPainel() {
     const tccBy = new Map(tcc.map((t) => [t.user_id, t.status]));
     const pct = (n: number, d: number) => (d ? (n / d) * 100 : 100);
 
-    const students: PStudent[] = ((profRes.data || []) as { id: string; full_name: string | null; phone: string | null; role: string }[])
+    const students: PStudent[] = ((profRes.data || []) as { id: string; full_name: string | null; email: string | null; phone: string | null; role: string }[])
       .filter((p) => p.role === "aluno")
       .map((p) => {
         const att = attBy.get(p.id) ?? new Set<string>();
@@ -156,6 +157,7 @@ export function useGestaoPainel() {
         return {
           id: p.id,
           name: p.full_name || "Sem nome",
+          email: p.email,
           phone: p.phone,
           pres,
           quiz,

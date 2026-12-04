@@ -15,7 +15,6 @@ import {
   MessageSquareText,
   School,
   Eye,
-  KeyRound,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -113,10 +112,7 @@ export const GESTAO_NAV: NavGroup[] = [
       { to: "/gestao/turmas", label: "Turmas", icon: School },
       // "Ver como aluno" usa a troca de sessão que já existe na lista de alunos (só admin).
       { to: "/gestao/ver-como-aluno", label: "Ver como aluno", icon: Eye, adminOnly: true },
-      // Decidido em 04/12: Senhas temporárias vai para dentro de Alunos (sai do menu
-      // quando a tela nova de Alunos entrar); Importar dados fica aqui. Livros e
-      // Testemunhos saíram do portal.
-      { to: "/gestao/senhas-temporarias", label: "Senhas temporárias", icon: KeyRound, superAdminOnly: true },
+      // Senhas temporárias ficam dentro de Alunos (04/12). Livros e Testemunhos saíram.
       { to: "/gestao/importar", label: "Importar dados", icon: Upload },
     ],
   },
