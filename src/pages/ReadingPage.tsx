@@ -362,7 +362,7 @@ export default function ReadingPage() {
             })}
           </div>
 
-          <section className="grid items-start gap-8 lg:grid-cols-[420px_minmax(0,1fr)]">
+          <section className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[420px_minmax(0,1fr)]">
             <nav aria-label="Lista de leituras" className={cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card", mobileDetail && "hidden lg:block")}>
               {groups.map((g, i) => (
                 <div key={g.key} className={cn(i > 0 && "border-t border-line-soft")}>

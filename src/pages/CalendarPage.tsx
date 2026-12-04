@@ -428,7 +428,7 @@ export default function CalendarPage() {
       {!all && <div className="h-[560px] animate-pulse rounded-xl border border-border bg-card" aria-busy="true" aria-label="Carregando o calendário" />}
 
       {all && view === "mes" && (
-        <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex flex-col gap-px overflow-hidden rounded-xl border border-border bg-border">
             <div className="grid grid-cols-7 gap-px">
               {DIAS.map((d) => (

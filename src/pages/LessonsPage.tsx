@@ -674,7 +674,7 @@ export default function LessonsPage() {
             })}
           </div>
 
-          <section className="grid items-start gap-8 lg:grid-cols-[380px_minmax(0,1fr)]">
+          <section className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[380px_minmax(0,1fr)]">
             <div className={cn("min-w-0", mobileDetail && "hidden lg:block")}>
               <ModuleNav
                 modules={modules}

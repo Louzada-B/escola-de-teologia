@@ -191,7 +191,7 @@ export default function ExtraMaterialsPage() {
             </div>
           </div>
 
-          <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <section className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-7">
               {sections.map((s) => (
                 <div key={s.id} className="flex flex-col gap-2.5">
