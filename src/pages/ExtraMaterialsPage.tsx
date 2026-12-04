@@ -266,7 +266,9 @@ export default function ExtraMaterialsPage() {
               )}
             </div>
 
-            <aside className="flex flex-col gap-5">
+            {/* No desktop, desce a altura do título da seção (28px de linha + 10px de espaço)
+                para o primeiro quadro da direita alinhar com o primeiro quadro da lista. */}
+            <aside className="flex flex-col gap-5 lg:pt-[38px]">
               {recent.length > 0 && (
                 <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card px-6 pb-3.5 pt-[22px]">
                   <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-gold-ink">Recém-adicionados</span>
