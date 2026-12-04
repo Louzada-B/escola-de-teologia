@@ -49,5 +49,5 @@ Testado no staging numa transação desfeita no fim (nada ficou gravado): envio 
 1. Criar no Vault da produção os segredos `project_url` e `service_role_key` (a chave entra pelo painel do Supabase, não por conversa nem por arquivo).
 2. Rodar as migrações acima, na ordem.
 3. Conferir os agendamentos: `reminder-attendance` e `reminder-reading-pending` hoje falham na produção; depois do Lote C3 os cinco usam o Vault. Tirar dos comandos antigos a chave que está escrita no próprio agendamento.
-4. Publicar as funções `invite-student`, `resend-welcome` e `send-reminders` da branch `redesign`. A `send-reminders` de hoje aceita chamada sem login; a nova só aceita o agendador e a gestão.
+4. Publicar as funções `invite-student`, `resend-welcome` e `send-reminders` da branch `redesign`. A `send-reminders` de hoje aceita chamada sem login; a nova só aceita o agendador e a gestão. A nova também criptografa o conteúdo do push (sem isso o aluno só vê "Você tem uma nova notificação."). Publicar com os arquivos de verdade (`index.ts`, `webpush.ts` e `../_shared/*`), não com o atalho de importar do GitHub usado no staging. Confirmar que `VAPID_PRIVATE_KEY` existe nos segredos.
 5. Avisar a turma de que quem ainda usa a senha provisória vai ter que criar uma senha no próximo login.

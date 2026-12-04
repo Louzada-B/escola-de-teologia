@@ -1,13 +1,13 @@
 import { ReactNode } from "react";
 import CourseCompletionPage from "@/pages/CourseCompletionPage";
+import CohortClosedPage from "@/pages/CohortClosedPage";
+import EndShell from "@/components/layout/EndShell";
 import { Navigate } from "react-router-dom";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { LogOut, ShieldX } from "lucide-react";
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { session, loading, profile, hasActiveCohort, hasCompletedCohort, hasEligibleCompletion, mustChangePassword, signOut } = useAuth();
+  const { session, loading, profile, hasActiveCohort, hasCompletedCohort, hasEligibleCompletion, mustChangePassword } = useAuth();
   const { isImpersonating } = useImpersonation();
 
   // Still loading auth OR student checks (turma, senha provisória) not finished yet
@@ -31,29 +31,23 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/primeiro-acesso" replace />;
   }
 
-  // Block students without active cohort
+  // Aluno sem turma ativa
   if (profile?.role === "aluno" && hasActiveCohort === false) {
-    // Curso encerrado + atingiu critérios → tela de parabéns
-    if (hasCompletedCohort && hasEligibleCompletion) return <CourseCompletionPage />;
+    if (hasCompletedCohort) return hasEligibleCompletion ? <CourseCompletionPage /> : <CohortClosedPage />;
 
-    // Sem turma alguma → tela genérica de aguardo
+    // Sem turma alguma: aguardando a matrícula pela coordenação
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-md w-full text-center space-y-6">
-          <div className="mx-auto w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
-            <ShieldX className="w-8 h-8 text-destructive" />
+      <EndShell>
+        <div className="flex flex-grow items-center justify-center px-5 py-16">
+          <div className="flex max-w-md flex-col gap-3">
+            <span className="font-mono text-xs uppercase tracking-[0.1em] text-gold-ink">Acesso</span>
+            <h1 className="m-0 text-[34px] font-light leading-[1.1] tracking-[-0.03em]">Você ainda não está em uma turma.</h1>
+            <p className="m-0 text-base leading-relaxed text-ink-2">
+              Se você se inscreveu em uma turma, aguarde a coordenação confirmar a sua matrícula. Depois disso, é só entrar de novo.
+            </p>
           </div>
-          <h1 className="text-2xl font-heading font-bold text-foreground">Sem acesso!</h1>
-          <p className="text-muted-foreground">Você está sem acesso no momento.</p>
-          <p className="text-muted-foreground">
-            Se você é um aluno de uma turma ativa, aguarde aprovação da coordenação.
-          </p>
-          <Button onClick={signOut} variant="outline" className="gap-2">
-            <LogOut className="w-4 h-4" />
-            Sair
-          </Button>
         </div>
-      </div>
+      </EndShell>
     );
   }
 
