@@ -113,7 +113,9 @@ export const GESTAO_NAV: NavGroup[] = [
       { to: "/gestao/turmas", label: "Turmas", icon: School },
       // "Ver como aluno" usa a troca de sessão que já existe na lista de alunos (só admin).
       { to: "/gestao/ver-como-aluno", label: "Ver como aluno", icon: Eye, adminOnly: true },
-      // Fora do Design, mas existem hoje: mantidos até decidirmos onde ficam.
+      // Decidido em 04/12: Senhas temporárias vai para dentro de Alunos (sai do menu
+      // quando a tela nova de Alunos entrar); Importar dados fica aqui. Livros e
+      // Testemunhos saíram do portal.
       { to: "/gestao/senhas-temporarias", label: "Senhas temporárias", icon: KeyRound, superAdminOnly: true },
       { to: "/gestao/importar", label: "Importar dados", icon: Upload },
     ],
