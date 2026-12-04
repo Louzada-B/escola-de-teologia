@@ -14,7 +14,6 @@ import {
   Award,
   MessageSquareText,
   School,
-  Eye,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -110,9 +109,8 @@ export const GESTAO_NAV: NavGroup[] = [
     label: "Configuração",
     items: [
       { to: "/gestao/turmas", label: "Turmas", icon: School },
-      // "Ver como aluno" usa a troca de sessão que já existe na lista de alunos (só admin).
-      { to: "/gestao/ver-como-aluno", label: "Ver como aluno", icon: Eye, adminOnly: true },
-      // Senhas temporárias ficam dentro de Alunos (04/12). Livros e Testemunhos saíram.
+      // Senhas temporárias e "Ver como aluno" ficam dentro de Alunos, na ficha do aluno (04/12).
+      // Livros e Testemunhos saíram.
       { to: "/gestao/importar", label: "Importar dados", icon: Upload },
     ],
   },

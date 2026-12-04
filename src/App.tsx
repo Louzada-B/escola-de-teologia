@@ -111,7 +111,7 @@ const App = () => (
                 <Route path="/gestao/questionarios" element={<Gestao><GestaoQuestionarios /></Gestao>} />
                 <Route path="/gestao/materiais" element={<Gestao><GestaoMateriais /></Gestao>} />
                 <Route path="/gestao/alunos" element={<Gestao adminOnly><GestaoAlunos /></Gestao>} />
-                <Route path="/gestao/ver-como-aluno" element={<Gestao adminOnly><GestaoAlunos /></Gestao>} />
+                <Route path="/gestao/ver-como-aluno" element={<Navigate to="/gestao/alunos" replace />} />
                 {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
                 <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
                 {GESTAO_SECTIONS.map((s) => (
