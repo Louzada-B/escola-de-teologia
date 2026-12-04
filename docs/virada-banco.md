@@ -1,6 +1,6 @@
 # Virada do banco — o que já está no staging
 
-Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no staging** (branch `redesign`) e o que precisa ser feito na produção no dia da virada (meta: 19/02/2027). Atualizado em 03/12/2026.
+Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no staging** (branch `redesign`) e o que precisa ser feito na produção no dia da virada (meta: 19/02/2027). Atualizado em 04/12/2026.
 
 ## Migrações aplicadas no staging (rodar na produção nesta ordem)
 
@@ -45,6 +45,12 @@ Fica para a virada porque a gestão atual ainda usa "reprovar" para "pode reenvi
 
 Testado no staging numa transação desfeita no fim (nada ficou gravado): envio antes da abertura e depois do prazo bloqueados; status forjado pelo aluno volta para `pending`; reenvio depois de ajustes funciona; depois de reprovado, nada muda; histórico registrado.
 
+## Push com conteúdo (04/12)
+
+Falha que também vale para a produção: a `send-reminders` mandava o push vazio, então todo aluno via só "Você tem uma nova notificação." e o toque abria a página padrão. A versão da branch `redesign` criptografa título, texto e link (aes128gcm, RFC 8291), com links diretos para o questionário e a leitura, e apaga do banco os aparelhos que o serviço de push dá como inexistentes (404/410). Conferido com o decodificador independente usado pela biblioteca `web-push`.
+
+O staging usa um par de chaves VAPID próprio (`VAPID_PRIVATE_KEY` e `VAPID_PUBLIC_KEY` nos segredos, `VITE_VAPID_PUBLIC_KEY` no Preview da Vercel), porque o painel do Supabase não mostra o valor da chave da produção. Na produção não muda nada: sem essas variáveis, vale a chave pública que já estava no código. O push leva só o caminho do link, então o clique abre o mesmo endereço em que o aparelho foi ativado. Testado de ponta a ponta em 04/12: texto certo e clique abrindo o questionário no preview.
+
 ## Lote F — texto da leitura (04/12)
 
 A tela nova de Leitura só oferece para download o arquivo marcado como texto da leitura (`lesson_files.is_reading`), e o portal antigo nunca marcou. Na produção (consulta de 04/12): 17 aulas com leitura, 16 com dois arquivos (o slide, "02. Bibliologia.pdf", e o texto, "Cap. 01 - ..." ou "Leitura 01 _ ..."), 1 sem arquivo.
@@ -56,5 +62,5 @@ A migração marca, em cada aula com leitura e nada marcado, o único arquivo cu
 1. Criar no Vault da produção os segredos `project_url` e `service_role_key` (a chave entra pelo painel do Supabase, não por conversa nem por arquivo).
 2. Rodar as migrações acima, na ordem.
 3. Conferir os agendamentos: `reminder-attendance` e `reminder-reading-pending` hoje falham na produção; depois do Lote C3 os cinco usam o Vault. Tirar dos comandos antigos a chave que está escrita no próprio agendamento.
-4. Publicar as funções `invite-student`, `resend-welcome` e `send-reminders` da branch `redesign`. A `send-reminders` de hoje aceita chamada sem login; a nova só aceita o agendador e a gestão. A nova também criptografa o conteúdo do push (sem isso o aluno só vê "Você tem uma nova notificação."). Publicar com os arquivos de verdade (`index.ts`, `webpush.ts` e `../_shared/*`), não com o atalho de importar do GitHub usado no staging. Confirmar que `VAPID_PRIVATE_KEY` existe nos segredos.
+4. Publicar as funções `invite-student`, `resend-welcome` e `send-reminders` da branch `redesign`. A `send-reminders` de hoje aceita chamada sem login; a nova só aceita o agendador e a gestão. Publicar com os arquivos de verdade (`index.ts`, `webpush.ts` e `../_shared/*`), não com o atalho de importar do GitHub usado no staging. Conferir que `VAPID_PRIVATE_KEY` existe nos segredos. A nova também avisa o aluno quando o TCC é avaliado (lembrete `tcc_review`, chamado pela tela de TCC da gestão; o título vem do status gravado e só o dono do envio recebe).
 5. Avisar a turma de que quem ainda usa a senha provisória vai ter que criar uma senha no próximo login.
