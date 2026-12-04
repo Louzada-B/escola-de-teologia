@@ -67,7 +67,7 @@ function buildTasks(p: Painel, active: boolean): Task[] {
         title: noQuiz.length === 1 ? `Aula de ${ddmm(dateOnly(l.scheduled_date))} ainda sem questionário` : `${noQuiz.length} aulas dos próximos 14 dias sem questionário`,
         meta: noQuiz.length === 1 ? `${l.title} · o questionário abre depois da aula` : noQuiz.map((x) => ddmm(dateOnly(x.scheduled_date))).join(", "),
         cta: "Criar",
-        to: "/gestao/questionarios",
+        to: noQuiz.length === 1 ? `/gestao/questionarios?novo=1&aula=${l.id}` : "/gestao/questionarios",
       });
     }
     const noText = soon.filter((l) => l.required_reading && !p.readingFiles.has(l.id));
@@ -79,7 +79,7 @@ function buildTasks(p: Painel, active: boolean): Task[] {
         title: noText.length === 1 ? "Leitura sem o texto marcado" : "Leituras sem o texto marcado",
         meta: noText.length === 1 ? `${l.title} · os alunos ainda não conseguem baixar o texto` : noText.map((x) => ddmm(dateOnly(x.scheduled_date))).join(", "),
         cta: "Resolver",
-        to: "/gestao/aulas",
+        to: `/gestao/aulas?aula=${l.id}`,
       });
     }
     const risk = p.students.filter((s) => s.pres < MIN_PCT);

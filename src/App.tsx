@@ -18,6 +18,7 @@ import CalendarPage from "./pages/CalendarPage";
 import QuizzesPage from "./pages/QuizzesPage";
 import ProfilePage from "./pages/ProfilePage";
 import GestaoAnalises from "./pages/gestao/GestaoAnalises";
+import GestaoAulas from "./pages/gestao/GestaoAulas";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
@@ -52,7 +53,6 @@ function HomeByRole() {
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "aulas", section: "modules" },
   { path: "questionarios", section: "quizzes" },
   { path: "materiais", section: "extra-materials" },
   { path: "alunos", section: "students", adminOnly: true },
@@ -109,6 +109,7 @@ const App = () => (
                 <Route path="/gestao" element={<Gestao><GestaoHome /></Gestao>} />
                 <Route path="/gestao/analises" element={<Gestao adminOnly><GestaoAnalises /></Gestao>} />
                 <Route path="/gestao/perfil" element={<Gestao><ProfilePage /></Gestao>} />
+                <Route path="/gestao/aulas" element={<Gestao><GestaoAulas /></Gestao>} />
                 {GESTAO_SECTIONS.map((s) => (
                   <Route
                     key={s.path}
