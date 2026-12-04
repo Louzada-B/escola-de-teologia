@@ -164,8 +164,8 @@ export function useStudentPainel() {
         qty: relevant.length === 0 ? `Nenhuma ${noun[0]} realizada ainda` : `${present} de ${resolved.length} ${resolved.length === 1 ? noun[0] : noun[1]}`,
         help:
           type === "aula"
-            ? "Aulas obrigatórias em que você registrou presença, sobre o total de aulas já realizadas no período. A aula de hoje entra na conta assim que você registra."
-            : "Aulas especiais obrigatórias com presença registrada, sobre as aulas especiais já realizadas no período.",
+            ? "Aulas obrigatórias em que você registrou presença, sobre o total de aulas já realizadas no período. A aula de hoje entra na conta assim que você registra. Para o certificado, o mínimo é 75%."
+            : "Aulas especiais obrigatórias com presença registrada, sobre as aulas especiais já realizadas no período. Para o certificado, o mínimo é 20%.",
         tone: "navy",
       };
     };

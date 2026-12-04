@@ -9,6 +9,9 @@ export type CompletionCohort = { id: string; name: string; start_date: string; e
 
 export type CompletionStats = {
   attendance: number;
+  /** Presença nas aulas especiais obrigatórias (mínimo de 20%, regra da emissão de certificados). */
+  special: number;
+  specialTotal: number;
   quizzes: number;
   readings: number;
   tccApprovedAt: string | null;
@@ -16,6 +19,7 @@ export type CompletionStats = {
 };
 
 export const MIN_PCT = 75;
+export const MIN_SPECIAL = 20;
 
 export async function computeCompletion(userId: string, cohort: CompletionCohort): Promise<CompletionStats> {
   const todayStr = new Date().toLocaleDateString("en-CA");
@@ -54,6 +58,8 @@ export async function computeCompletion(userId: string, cohort: CompletionCohort
   const regular = (lessonsRes.data || []).filter((l) => l.event_type === "aula" && (l.scheduled_date || "") <= todayStr);
   const attIds = new Set((attRes.data || []).map((a) => a.lesson_id));
   const attendance = regular.length ? (regular.filter((l) => attIds.has(l.id)).length / regular.length) * 100 : 100;
+  const specialPast = (lessonsRes.data || []).filter((l) => l.event_type === "aula_especial" && (l.scheduled_date || "") <= todayStr);
+  const special = specialPast.length ? (specialPast.filter((l) => attIds.has(l.id)).length / specialPast.length) * 100 : 100;
 
   // Questionários vencidos da turma que contam para a conclusão.
   type Q = { id: string; counts_for_completion: boolean | null; available_from: string | null; lessons: { scheduled_date: string | null } | null };
@@ -84,10 +90,12 @@ export async function computeCompletion(userId: string, cohort: CompletionCohort
   const tccApprovedAt = tccRes.data ? tccRes.data.reviewed_at || cohort.end_date : null;
   return {
     attendance,
+    special,
+    specialTotal: specialPast.length,
     quizzes,
     readings,
     tccApprovedAt,
-    eligible: attendance >= MIN_PCT && quizzes >= MIN_PCT && readings >= MIN_PCT && !!tccApprovedAt,
+    eligible: attendance >= MIN_PCT && special >= MIN_SPECIAL && quizzes >= MIN_PCT && readings >= MIN_PCT && !!tccApprovedAt,
   };
 }
 

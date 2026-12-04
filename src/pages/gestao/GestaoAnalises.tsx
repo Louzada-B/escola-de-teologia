@@ -301,9 +301,9 @@ export default function GestaoAnalises() {
 
   function exportCsv() {
     if (!p || !selectedCohort) return;
-    const head = ["Aluno", "Presença (%)", "Questionários (%)", "Leituras (%)", "TCC", "Concluiu"];
+    const head = ["Aluno", "Presença (%)", "Aulas especiais (%)", "Questionários (%)", "Leituras (%)", "TCC", "Cumpre os critérios"];
     const lines = p.students.map((x) =>
-      [x.name, Math.round(x.pres), Math.round(x.quiz), Math.round(x.read), TCC_LABEL[x.tcc], x.eligible ? "Sim" : "Não"].map(csvCell).join(";"),
+      [x.name, Math.round(x.pres), Math.round(x.spec), Math.round(x.quiz), Math.round(x.read), TCC_LABEL[x.tcc], x.eligible ? "Sim" : "Não"].map(csvCell).join(";"),
     );
     // BOM para o Excel abrir os acentos certos; ";" é o separador do Excel em pt-BR.
     const blob = new Blob(["﻿" + [head.join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -436,7 +436,7 @@ export default function GestaoAnalises() {
             bars={s.presence}
             N={N}
             empty="Nenhuma aula realizada ainda."
-            legend={`A linha escura marca o mínimo de 75%. Vermelho: aula regular abaixo dele.${hasSpecial ? " Dourado: aula especial (não conta para o mínimo)." : ""}`}
+            legend={`A linha escura marca o mínimo de 75% das aulas regulares. Vermelho: aula regular abaixo dele.${hasSpecial ? " Dourado: aula especial (o mínimo delas é 20%, por aluno)." : ""}`}
           />
           <Distribution title="Presença por aluno" students={p.students} metric="pres" never={s.never.pres} neverTitle="Nunca registraram presença" />
         </section>

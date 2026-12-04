@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCohort } from "@/contexts/CohortContext";
-import { MIN_PCT } from "@/lib/completion";
+import { MIN_PCT, MIN_SPECIAL } from "@/lib/completion";
 
 /**
  * Dados do Painel da turma (gestão). Mesmas regras de conclusão do aluno
@@ -27,6 +27,8 @@ export type PStudent = {
   email: string | null;
   phone: string | null;
   pres: number;
+  /** Presença nas aulas especiais obrigatórias (mínimo de 20%). */
+  spec: number;
   quiz: number;
   read: number;
   missed: string[]; // datas (aaaa-mm-dd) das aulas regulares que faltou, mais recentes primeiro
@@ -132,6 +134,7 @@ export function useGestaoPainel() {
     const nowHm = now.toTimeString().slice(0, 5);
     const ended = (l: PLesson) => l.scheduled_date < today || (l.scheduled_date === today && (l.end_time || "23:59").slice(0, 5) <= nowHm);
     const regularPast = lessons.filter((l) => l.event_type === "aula" && l.mandatory_attendance && ended(l));
+    const specialPast = lessons.filter((l) => l.event_type === "aula_especial" && l.mandatory_attendance && ended(l));
     const quizPast = quizzes.filter((q) => q.counts_for_completion !== false && q.available_until && q.available_until < nowIso);
     const readPast = lessons.filter((l) => l.required_reading && new Date(`${l.scheduled_date}T${l.start_time || "23:59"}`) <= now);
 
@@ -151,6 +154,7 @@ export function useGestaoPainel() {
         const rd = readBy.get(p.id) ?? new Set<string>();
         const rs = respBy.get(p.id) ?? new Set<string>();
         const pres = pct(regularPast.filter((l) => att.has(l.id)).length, regularPast.length);
+        const spec = pct(specialPast.filter((l) => att.has(l.id)).length, specialPast.length);
         const quiz = pct(quizPast.filter((q) => rs.has(q.id)).length, quizPast.length);
         const read = pct(readPast.filter((l) => rd.has(l.id)).length, readPast.length);
         const tccStatus = (tccBy.get(p.id) as PStudent["tcc"]) || "none";
@@ -160,11 +164,12 @@ export function useGestaoPainel() {
           email: p.email,
           phone: p.phone,
           pres,
+          spec,
           quiz,
           read,
           missed: regularPast.filter((l) => !att.has(l.id)).map((l) => l.scheduled_date).reverse(),
           tcc: tccStatus,
-          eligible: pres >= MIN_PCT && quiz >= MIN_PCT && read >= MIN_PCT && tccStatus === "approved",
+          eligible: pres >= MIN_PCT && spec >= MIN_SPECIAL && quiz >= MIN_PCT && read >= MIN_PCT && tccStatus === "approved",
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));

@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import PageHeader, { PageBody } from "@/components/layout/PageHeader";
 import SidePanel from "@/components/layout/SidePanel";
 import { useGestaoPainel, type PStudent } from "@/hooks/useGestaoPainel";
-import { MIN_PCT } from "@/lib/completion";
+import { MIN_PCT, MIN_SPECIAL } from "@/lib/completion";
 import { clock, ddmm } from "@/lib/ptDates";
 import { cn } from "@/lib/utils";
 
@@ -393,14 +393,16 @@ export default function GestaoAlunos() {
                   {(
                     [
                       ["Presença", `${Math.round(d.pres)}%`, d.pres < MIN_PCT],
+                      ["Aulas especiais", `${Math.round(d.spec)}%`, d.spec < MIN_SPECIAL],
                       ["Questionários", `${Math.round(d.quiz)}%`, d.quiz < MIN_PCT],
                       ["Leituras", `${Math.round(d.read)}%`, d.read < MIN_PCT],
                       ["TCC", TCC_LABEL[d.tcc], d.tcc !== "approved"],
+                      ["Situação", d.eligible ? "Cumpre os critérios" : "Ainda não cumpre", !d.eligible],
                     ] as const
                   ).map(([l, v, low]) => (
                     <div key={l} className="flex flex-col gap-1 bg-card px-4 py-3.5">
                       <span className="text-[12.5px] font-medium text-ink-3">{l}</span>
-                      <span className={cn("text-xl font-medium", low && l !== "TCC" && "text-[#8A3517]")}>{v}</span>
+                      <span className={cn("font-medium", l === "Situação" || l === "TCC" ? "text-base" : "text-xl", low && l !== "TCC" && "text-[#8A3517]")}>{v}</span>
                     </div>
                   ))}
                 </div>

@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import EndShell from "@/components/layout/EndShell";
 import { CertificatePreview, generateCertificatePdf } from "@/components/certificate/Certificate";
 import { useCourseEnd, type CourseEnd, type Graduation } from "@/hooks/useCourseEnd";
-import { MIN_PCT } from "@/lib/completion";
+import { MIN_PCT, MIN_SPECIAL } from "@/lib/completion";
 import { dateOnly, daysFromToday, ddmm, hm } from "@/lib/ptDates";
 import { downloadIcs } from "@/lib/ics";
 import { cn } from "@/lib/utils";
@@ -338,12 +338,17 @@ function Conclusion({ data }: { data: CourseEnd }) {
   const [downloading, setDownloading] = useState(false);
   const phase = graduation ? gradPhase(graduation) : null;
 
-  const pct = (label: string, v: number) => {
+  const pct = (label: string, v: number, min = MIN_PCT) => {
     const r = Math.round(v);
-    const ok = v >= MIN_PCT;
-    return { label, value: `${r}%`, bar: r, ok, note: ok ? "acima do mínimo" : "abaixo do mínimo" };
+    const ok = v >= min;
+    return { label, value: `${r}%`, bar: r, ok, min, note: ok ? "acima do mínimo" : "abaixo do mínimo" };
   };
-  const cells = [pct("Presença", stats.attendance), pct("Questionários", stats.quizzes), pct("Leituras", stats.readings)];
+  const cells = [
+    pct("Presença", stats.attendance),
+    ...(stats.specialTotal ? [pct("Aulas especiais", stats.special, MIN_SPECIAL)] : []),
+    pct("Questionários", stats.quizzes),
+    pct("Leituras", stats.readings),
+  ];
 
   const counts = [data.modules && `${data.modules} ${data.modules === 1 ? "módulo" : "módulos"}`, data.lessons && `${data.lessons} aulas`].filter(Boolean);
 
@@ -380,27 +385,27 @@ function Conclusion({ data }: { data: CourseEnd }) {
         {graduation && <GraduationCard g={graduation} name={name} />}
 
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+          <div className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border", cells.length > 3 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
             {cells.map((c) => (
               <div key={c.label} className="flex flex-col gap-3 bg-card px-5 pb-6 pt-[22px]">
                 <span className="text-[13.5px] font-semibold text-ink-2">{c.label}</span>
-                <span className="text-[34px] font-medium leading-none tracking-[-0.03em] tabular-nums sm:text-[40px]">{c.value}</span>
+                <span className={cn("text-[34px] font-medium leading-none tracking-[-0.03em] tabular-nums", cells.length > 3 ? "sm:text-[30px]" : "sm:text-[40px]")}>{c.value}</span>
                 <div className="relative h-1.5 rounded-[3px] bg-[#ECE9E1]">
                   <div className={cn("h-1.5 rounded-[3px]", c.ok ? "bg-primary" : "bg-destructive-mid")} style={{ width: `${Math.min(100, c.bar)}%` }} />
-                  <span title="Mínimo de 75%" className="absolute -top-1 h-3.5 w-0.5 bg-foreground" style={{ left: `${MIN_PCT}%` }} />
+                  <span title={`Mínimo de ${c.min}%`} className="absolute -top-1 h-3.5 w-0.5 bg-foreground" style={{ left: `${c.min}%` }} />
                 </div>
                 <span className={cn("font-mono text-[11.5px]", c.ok ? "text-primary" : "text-destructive")}>{c.note}</span>
               </div>
             ))}
-            <div className="flex flex-col gap-3 bg-card px-5 pb-6 pt-[22px]">
+            <div className={cn("flex flex-col gap-3 bg-card px-5 pb-6 pt-[22px]", cells.length > 3 && "col-span-2 sm:col-span-1")}>
               <span className="text-[13.5px] font-semibold text-ink-2">TCC</span>
-              <span className="text-[34px] font-medium leading-none tracking-[-0.03em] sm:text-[40px]">✓</span>
+              <span className={cn("text-[34px] font-medium leading-none tracking-[-0.03em]", cells.length > 3 ? "sm:text-[30px]" : "sm:text-[40px]")}>✓</span>
               <span className="mt-auto font-mono text-[11.5px] text-primary">
                 {stats.tccApprovedAt ? `aprovado em ${ddmm(new Date(stats.tccApprovedAt))}` : "aprovado"}
               </span>
             </div>
           </div>
-          <span className="font-mono text-[11.5px] text-muted-foreground">O traço marca o mínimo de 75%.</span>
+          <span className="font-mono text-[11.5px] text-muted-foreground">{stats.specialTotal ? "O traço marca o mínimo: 75%, ou 20% nas aulas especiais." : "O traço marca o mínimo de 75%."}</span>
         </div>
 
         <Blessing className="hidden xl:flex" />

@@ -671,7 +671,7 @@ export default function GestaoHome() {
           <span className="text-[13px] text-muted-foreground">
             {active
               ? "Um contato agora costuma evitar a desistência."
-              : "Valores finais da turma. Mínimo para o certificado: 75% em presença, questionários e leituras, e TCC aprovado."}
+              : "Valores finais da turma. Mínimo para o certificado: 75% em presença, questionários e leituras, 20% nas aulas especiais e TCC aprovado."}
           </span>
         </div>
         {risk.length > 0 && (
@@ -689,7 +689,7 @@ export default function GestaoHome() {
           const tccTxt = { none: "Não enviado", pending: "Aguardando", changes_requested: "Com ajustes", approved: "Aprovado", rejected: "Reprovado" }[s.tcc];
           const note = active
             ? missedTxt
-            : [s.pres < MIN_PCT && `presença ${pctTxt(s.pres)}`, s.quiz < MIN_PCT && `questionários ${pctTxt(s.quiz)}`, s.read < MIN_PCT && `leituras ${pctTxt(s.read)}`, s.tcc !== "approved" && `TCC ${tccTxt.toLowerCase()}`]
+            : [s.pres < MIN_PCT && `presença ${pctTxt(s.pres)}`, s.spec < 20 && `aulas especiais ${pctTxt(s.spec)}`, s.quiz < MIN_PCT && `questionários ${pctTxt(s.quiz)}`, s.read < MIN_PCT && `leituras ${pctTxt(s.read)}`, s.tcc !== "approved" && `TCC ${tccTxt.toLowerCase()}`]
                 .filter(Boolean)
                 .join(" · ");
           const wa = active
