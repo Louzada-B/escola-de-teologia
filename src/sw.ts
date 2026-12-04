@@ -14,7 +14,7 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Formação Teológica BC';
   const body  = data.body  || 'Você tem uma nova notificação.';
   const icon  = data.icon  || '/pwa-192x192.png';
-  const url   = data.url   || '/dashboard/avisos';
+  const url   = data.url   || '/dashboard';
 
   event.waitUntil(
     self.registration.showNotification(title, {
