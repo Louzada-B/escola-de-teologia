@@ -294,7 +294,16 @@ export default function TCCPage() {
       // O registro não mudou: tira do armazenamento o arquivo novo que ficou sem dono.
       if (uploaded) void supabase.storage.from("course-files").remove([path]).then(() => undefined, () => undefined);
       log("error", attemptId, { code: e?.code ?? e?.statusCode, message: e?.message });
-      if (e?.message === "__locked__") {
+      const dbMsg: Record<string, string> = {
+        tcc_closed: "O prazo de envio do TCC encerrou antes de o arquivo chegar.",
+        tcc_not_open: "O envio do TCC ainda não abriu.",
+        tcc_dates_not_set: "As datas de envio do TCC ainda não foram definidas pela coordenação.",
+      };
+      const known = Object.keys(dbMsg).find((k) => e?.message?.includes(k));
+      if (known) {
+        setError(dbMsg[known] + (sub ? " O seu envio anterior continua salvo." : ""));
+        void load();
+      } else if (e?.message === "__locked__" || e?.message?.includes("tcc_locked")) {
         setError("O seu TCC já foi avaliado e não pode mais ser alterado. O resultado está abaixo; o envio anterior continua salvo.");
         setFile(null);
         setReplacing(false);

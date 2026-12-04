@@ -13,6 +13,7 @@ Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no
 | `20261203230000_redesign_lote_c2_permissoes_funcoes.sql` | Tira permissão de execução das funções de gatilho |
 | `20261203240000_redesign_lote_c3_agendamentos_vault.sql` | `invoke_send_reminders()` lê a URL e a chave do Vault; os 5 agendamentos passam a usá-la |
 | `20261203250000_redesign_lote_e_questionarios_seguros.sql` | Questionários seguros (ver abaixo) |
+| `20261204100000_redesign_lote_d_tcc_status_prazo.sql` | **Ainda não aplicado no staging** — só na virada. TCC: status novos e prazo conferido no banco (ver abaixo) |
 
 O registro de tentativas de leitura e questionário pedido no diagnóstico já existe em produção (`activity_attempts`); não há migração para isso.
 
@@ -30,9 +31,18 @@ Depois da migração:
 
 Testado no staging como aluno: leitura de `quiz_questions` = 0 linhas; questionário aberto sem gabarito; nota certa nos quatro tipos de pergunta; reenvio, questionário encerrado e questionário ainda não liberado bloqueados; professor continua lendo as 42 perguntas.
 
-## Ainda não aplicado
+## Lote D — TCC (escrito em 04/12, aplicar só na virada)
 
-- Lote D: status `changes_requested` no TCC e migração dos `rejected` atuais. Fica para a virada, junto com a tela do TCC.
+Fica para a virada porque a gestão atual ainda usa "reprovar" para "pode reenviar"; a gestão nova do TCC entra junto.
+
+- Os `rejected` atuais viram `changes_requested` (sem gravar no histórico). Daí em diante, `rejected` é definitivo.
+- Status só pode ser `pending`, `changes_requested`, `approved` ou `rejected`.
+- O aluno só altera o envio em `pending` ou `changes_requested`. A regra de excluir o próprio envio sai (a tela nova não tem esse botão).
+- **Prazo conferido no banco** (pedido em 04/12): o aluno só cria ou substitui o envio entre `accept_from` e `deadline` de `tcc_settings`, com 2 minutos de tolerância. Sem datas definidas, o envio fica fechado. Antes, só a tela conferia a data.
+- Todo envio do aluno volta para `pending`, sem comentário e sem avaliador, mesmo que alguém tente mandar outro status.
+- Admin e professor não passam por essas checagens.
+
+Testado no staging numa transação desfeita no fim (nada ficou gravado): envio antes da abertura e depois do prazo bloqueados; status forjado pelo aluno volta para `pending`; reenvio depois de ajustes funciona; depois de reprovado, nada muda; histórico registrado.
 
 ## Passos na produção, no dia da virada
 
