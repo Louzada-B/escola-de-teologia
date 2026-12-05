@@ -145,11 +145,24 @@ export default function TCCReviewPanel({
     return null;
   };
 
-  const openFile = (path: string, download: boolean) => {
-    const { data } = supabase.storage.from("course-files").getPublicUrl(path);
-    window.open(download ? `${data.publicUrl}?download` : data.publicUrl, "_blank");
+    const downloadName = (s: ReviewSubmission) => {
+    const base = nameOf(s)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .toUpperCase();
+    const ext = (s.file_name || s.file_path).match(/\.([A-Za-z0-9]{1,5})$/)?.[1]?.toLowerCase();
+    return `TCC_${base || "ALUNO"}${ext ? `.${ext}` : ""}`;
   };
 
+  const openFile = (sub: ReviewSubmission, download: boolean) => {
+    const { data } = supabase.storage
+      .from("course-files")
+      .getPublicUrl(sub.file_path, download ? { download: downloadName(sub) } : undefined);
+    window.open(data.publicUrl, "_blank");
+  };
+  
   const handleReview = async (status: "approved" | "rejected") => {
     if (!current || busy) return;
     const feedback = (feedbackMap[current.id] || "").trim();
@@ -331,10 +344,10 @@ export default function TCCReviewPanel({
 
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium break-all">{current.file_name}</span>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => openFile(current.file_path, false)}>
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => openFile(current, false)}>
                         <ExternalLink className="w-3 h-3" /> Abrir
                       </Button>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => openFile(current.file_path, true)}>
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => openFile(current, true)}>
                         <Download className="w-3 h-3" /> Baixar
                       </Button>
                     </div>
