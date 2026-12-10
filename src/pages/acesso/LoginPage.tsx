@@ -18,7 +18,7 @@ import AccessLayout, {
   maskEmail,
 } from "./AccessLayout";
 
-type View = "entrar" | "recuperar" | "enviado" | "reenviar" | "reenviado";
+type View = "entrar" | "primeiro" | "recuperar" | "enviado" | "reenviar" | "reenviado";
 type FieldError = "email" | "pwEmpty" | null;
 
 /**
@@ -154,8 +154,10 @@ export default function LoginPage() {
           <PrimaryButton busy={busy} busyLabel="Entrando…">
             Entrar
           </PrimaryButton>
-          <p className="m-0 text-center text-sm">
-            <TextLink onClick={() => go("reenviar")}>Primeiro acesso ou não recebeu a senha?</TextLink>
+          <p className="m-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+            <TextLink onClick={() => go("primeiro")}>Primeiro acesso</TextLink>
+            <span aria-hidden className="text-ink-4">·</span>
+            <TextLink onClick={() => go("reenviar")}>Não recebi a senha</TextLink>
           </p>
           <InstallApp />
         </form>
@@ -200,16 +202,40 @@ export default function LoginPage() {
         </div>
       )}
 
+      {view === "primeiro" && (
+        <div className="flex flex-col gap-[22px]">
+          <BackLink onClick={() => go("entrar")} />
+          <AccessTitle title="Primeiro acesso" />
+          <ol className="m-0 flex list-none flex-col gap-4 p-0">
+            {[
+              ["Abra o e-mail de boas-vindas", "Ele chega quando a coordenação faz a sua matrícula, enviado pela Formação Teológica. Olhe também a caixa de spam."],
+              ["Entre com o seu e-mail e a senha de 6 números", "A senha de 6 números está no e-mail. Ela serve só para essa primeira entrada."],
+              ["Crie a sua própria senha", "O portal pede logo em seguida. Depois disso, a senha de 6 números deixa de valer."],
+            ].map(([t, d], i) => (
+              <li key={t} className="flex gap-3.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold font-mono text-[12px] text-gold-ink">{i + 1}</span>
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold text-foreground">{t}</span>
+                  <span className="text-[14px] leading-[1.55] text-ink-3">{d}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <PrimaryButton type="button" onClick={() => go("entrar")}>
+            Ir para entrar
+          </PrimaryButton>
+          <p className="m-0 text-center text-sm text-ink-3">
+            Não achou o e-mail? <TextLink onClick={() => go("reenviar")}>Reenviar a senha</TextLink>
+          </p>
+        </div>
+      )}
+
       {view === "reenviar" && (
         <form onSubmit={sendWelcome} noValidate className="flex flex-col gap-[22px]">
           <BackLink onClick={() => go("entrar")} />
-          <AccessTitle title="Primeiro acesso">
-            Entre com a senha de 6 números que chegou no seu e-mail de boas-vindas. Em seguida, você cria a sua própria
-            senha.
+          <AccessTitle title="Reenviar a senha">
+            Informe o e-mail cadastrado pela coordenação. Reenviamos o e-mail de boas-vindas com a mesma senha de 6 números.
           </AccessTitle>
-          <p className="-mt-2 m-0 text-[15px] leading-[1.55] text-ink-3">
-            Não encontrou o e-mail? Informe o e-mail cadastrado pela coordenação e reenviamos, com a mesma senha.
-          </p>
           {emailField("ac-email3")}
           {error && <ErrorBox>{error}</ErrorBox>}
           <PrimaryButton busy={busy} busyLabel="Enviando…">
