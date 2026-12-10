@@ -61,3 +61,55 @@ export async function sendWelcomeEmail(email: string, fullName: string, password
   });
   await client.close();
 }
+
+// Aluno que já tem conta e volta numa turma nova (por exemplo, quem não concluiu e
+// recomeça): não recebe senha nova, só o aviso de que já está na turma.
+export async function sendReturningEmail(email: string, fullName: string, cohortNameRaw: string) {
+  const cohortName = cohortNameRaw.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  const smtpUser = Deno.env.get("SMTP_USER")!;
+  const smtpPass = Deno.env.get("SMTP_PASS")!;
+  const smtpHost = Deno.env.get("SMTP_HOST")!;
+  const smtpPort = Number(Deno.env.get("SMTP_PORT") ?? "465");
+
+  const client = new SMTPClient({
+    connection: { hostname: smtpHost, port: smtpPort, tls: true,
+      auth: { username: smtpUser, password: smtpPass } },
+  });
+
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;background:#f0f4f8;padding:24px;">
+<div style="background:#ffffff;border-radius:8px;max-width:520px;margin:0 auto;overflow:hidden;">
+<div style="background:#1a2e52;padding:32px 40px 28px;text-align:center;">
+  <h1 style="color:#ffffff;font-size:20px;font-weight:700;margin:0;letter-spacing:0.5px;">Formação Teológica</h1>
+  <p style="color:#8fabd4;font-size:12px;margin:4px 0 0;letter-spacing:1px;text-transform:uppercase;">Portal Acadêmico</p>
+</div>
+  <div style="padding:36px 40px;">
+    <h2 style="color:#1a2e52;font-size:22px;font-weight:700;margin:0 0 12px;">Você está na ${cohortName}</h2>
+    <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 20px;">Olá, <strong style="color:#1a2e52;">${fullName || "aluno(a)"}</strong>!</p>
+    <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 20px;">Sua matrícula na <strong>${cohortName}</strong> da Formação Teológica está feita. Entre no portal com o mesmo e-mail e a senha que você já usa.</p>
+
+    <div style="text-align:center;margin:28px 0;">
+      <a href="${SITE_URL}/auth" style="display:inline-block;background:#1a2e52;color:#ffffff;padding:14px 36px;border-radius:6px;font-size:15px;font-weight:600;text-decoration:none;">Acessar o portal</a>
+    </div>
+
+    <div style="background:#FDF3E0;border-radius:6px;padding:16px 20px;margin:0 0 8px;">
+      <p style="margin:0;font-size:13px;color:#7a5c1e;line-height:1.6;">Não lembra a senha? Na tela de entrada, use <strong>Esqueci minha senha</strong>.</p>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #e8ecf1;margin:24px 0;">
+    <p style="font-size:13px;color:#8a9ab0;margin-bottom:8px;">Se você não esperava este e-mail, por favor ignore.</p>
+  </div>
+  <div style="background:#f8f9fb;border-top:1px solid #e8ecf1;padding:20px 40px;text-align:center;">
+    <p style="color:#8a9ab0;font-size:12px;margin:0;line-height:1.6;">Formação Teológica — Portal Acadêmico<br>Este é um e-mail automático, por favor não responda.</p>
+  </div>
+</div>
+</div>`;
+
+  await client.send({
+    from: `Formação Teológica <${smtpUser}>`,
+    to: email,
+    subject: toAsciiSubject(`Voce esta na ${cohortNameRaw} - Formacao Teologica`),
+    html: cleanHtml(html),
+  });
+  await client.close();
+}

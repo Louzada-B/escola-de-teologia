@@ -131,13 +131,20 @@ export default function GestaoAlunos() {
       toast.error("Não foi possível enviar", { description: error.message });
       return null;
     }
-    const res = data as { successCount: number; errorCount: number; results: { email: string; success: boolean; error?: string }[] };
+    const res = data as { successCount: number; errorCount: number; results: { email: string; success: boolean; error?: string; returning?: boolean }[] };
+    // "returning": já tinha conta (ex.: não concluiu e recomeça). Entra na turma com a senha de sempre.
+    const back = res.results.filter((r) => r.success && r.returning).length;
+    const backNote = back
+      ? ` ${back === 1 ? "1 aluno já tinha conta: entrou na turma com a senha de sempre e recebeu um aviso por e-mail." : `${back} alunos já tinham conta: entraram na turma com a senha de sempre e receberam um aviso por e-mail.`}`
+      : "";
     if (res.errorCount) {
       const first = res.results.find((r) => !r.success);
-      toast.warning(`${res.successCount} enviado(s), ${res.errorCount} com erro`, { description: first ? `${first.email}: ${first.error}` : undefined });
+      toast.warning(`${res.successCount} enviado(s), ${res.errorCount} com erro`, { description: (first ? `${first.email}: ${first.error}` : "") + backNote });
+    } else if (back === res.successCount) {
+      toast.success(back === 1 ? "Aluno incluído na turma" : `${back} alunos incluídos na turma`, { description: backNote.trim() });
     } else {
       toast.success(list.length === 1 ? "Convite enviado" : `${res.successCount} convites enviados`, {
-        description: "O aluno recebe a senha provisória e o link de acesso por e-mail.",
+        description: "O aluno recebe a senha provisória e o link de acesso por e-mail." + backNote,
       });
     }
     await Promise.all([reload(), loadAuth()]);

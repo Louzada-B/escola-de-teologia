@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { notifyAdmin, notifyEmailWrap } from "../_shared/notify.ts";
-import { sendWelcomeEmail } from "../_shared/welcome.ts";
+import { sendReturningEmail, sendWelcomeEmail } from "../_shared/welcome.ts";
 
 // Convites antigos (magic link via inviteUserByEmail) continuam funcionando
 // normalmente pra quem já recebeu esse e-mail — essa function não mexe nisso,
@@ -107,6 +107,8 @@ Deno.serve(async (req) => {
 
         let userId: string;
         let resent = false;
+        // Já tinha conta e já entrou alguma vez (ex.: não concluiu e recomeça numa turma nova).
+        let returning = false;
 
         if (existingProfiles) {
           userId = existingProfiles.id;
@@ -152,6 +154,10 @@ Deno.serve(async (req) => {
               });
               continue;
             }
+          } else {
+            const { data: already } = await adminClient
+              .from("cohort_students").select("user_id").eq("cohort_id", cohortId).eq("user_id", userId).maybeSingle();
+            returning = !already;
           }
         } else {
           // Aluno novo: cria já com senha de 6 dígitos e conta confirmada -- sem link nenhum.
@@ -191,7 +197,18 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        results.push({ email, success: true, resent });
+        if (returning) {
+          // Sem senha nova: só avisa que a matrícula na turma está feita.
+          const { data: cohortRow } = await adminClient.from("cohorts").select("name").eq("id", cohortId).maybeSingle();
+          try {
+            await sendReturningEmail(email, fullName, cohortRow?.name || "nova turma");
+          } catch (mailErr: any) {
+            results.push({ email, success: false, error: `Incluído na turma, mas o e-mail de aviso falhou (${mailErr?.message || mailErr}). A senha continua a mesma de antes.` });
+            continue;
+          }
+        }
+
+        results.push({ email, success: true, resent, returning });
       } catch (err: any) {
         results.push({ email, success: false, error: err?.message || JSON.stringify(err) || "Erro desconhecido" });
       }
