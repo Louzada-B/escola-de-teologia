@@ -32,6 +32,8 @@ export default function AccessLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-grow items-center justify-center px-6 py-10 lg:p-12">
           <div className="flex w-full max-w-[400px] flex-col gap-7">{children}</div>
         </div>
+        {/* Assinatura de quem fez o portal: discreta, mas à vista de todos na entrada. */}
+        <p className="m-0 px-6 pb-6 text-center font-mono text-[11px] tracking-[0.04em] text-ink-4">Desenvolvido por Bruno Louzada</p>
       </section>
     </div>
   );

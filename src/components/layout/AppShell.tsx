@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, ChevronsUpDown, LogOut, MoreHorizontal, X } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
 import { useImpersonation } from "@/contexts/ImpersonationContext";
@@ -61,12 +61,12 @@ function Eyebrow({ children, className }: { children: ReactNode; className?: str
   );
 }
 
-function NavLinks({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathname: string; onNavigate?: () => void }) {
+function NavLinks({ groups, pathname, onNavigate, compact }: { groups: NavGroup[]; pathname: string; onNavigate?: () => void; compact?: boolean }) {
   return (
     <>
       {groups.map((group, gi) => (
-        <div key={group.label ?? gi} className="flex flex-col gap-0.5">
-          {group.label && <Eyebrow className="px-3 pb-1.5 text-sidebar-muted">{group.label}</Eyebrow>}
+        <div key={group.label ?? gi} className={cn("flex flex-col gap-0.5", compact && gi > 0 && "border-t border-sidebar-border pt-2.5")}>
+          {group.label && !compact && <Eyebrow className="px-3 pb-1.5 text-sidebar-muted">{group.label}</Eyebrow>}
           {group.items.map((item) => {
             const active = isActive(item.to, pathname);
             return (
@@ -75,8 +75,11 @@ function NavLinks({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathna
                 to={item.to}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
+                aria-label={compact ? item.label : undefined}
+                title={compact ? item.label : undefined}
                 className={cn(
-                  "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+                  "flex h-10 items-center gap-3 rounded-lg text-sm transition-colors",
+                  compact ? "justify-center px-0" : "px-3",
                   active
                     ? "bg-sidebar-accent font-medium text-white"
                     : "text-sidebar-foreground hover:bg-sidebar-hover hover:text-white",
@@ -86,7 +89,7 @@ function NavLinks({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathna
                   className={cn("h-[18px] w-[18px] shrink-0", active && "text-sidebar-primary")}
                   strokeWidth={1.75}
                 />
-                {item.label}
+                {!compact && item.label}
               </Link>
             );
           })}
@@ -96,12 +99,22 @@ function NavLinks({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathna
   );
 }
 
-function CohortSwitcher() {
+function CohortSwitcher({ compact }: { compact?: boolean }) {
   const { cohorts, selectedCohort, setSelectedCohortId } = useCohort();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {compact ? (
+          <button
+            type="button"
+            aria-label={`Trocar turma (${selectedCohort?.name ?? "nenhuma"})`}
+            title={selectedCohort?.name ?? "Trocar turma"}
+            className="mx-auto mb-3.5 flex h-10 w-10 items-center justify-center rounded-lg border border-sidebar-raised-border bg-sidebar-raised text-sidebar-icon"
+          >
+            <ChevronsUpDown className="h-4 w-4" />
+          </button>
+        ) : (
         <button
           type="button"
           aria-label="Trocar turma"
@@ -113,6 +126,7 @@ function CohortSwitcher() {
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 text-sidebar-icon" />
         </button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[280px] rounded-[10px] border-border p-1.5">
         <div role="listbox" aria-label="Turmas" className="flex flex-col">
@@ -156,9 +170,32 @@ function CohortSwitcher() {
   );
 }
 
-function ProfileRow({ to, onNavigate }: { to: string; onNavigate?: () => void }) {
+function ProfileRow({ to, onNavigate, compact }: { to: string; onNavigate?: () => void; compact?: boolean }) {
   const { profile, signOut } = useAuth();
   const avatar = (profile as { avatar_url?: string | null } | null)?.avatar_url;
+  if (compact)
+    return (
+      <div className="flex flex-col items-center gap-2 border-t border-sidebar-border pt-3">
+        <Link to={to} aria-label="Meu perfil" title="Meu perfil" className="rounded-full p-0.5 hover:bg-sidebar-hover">
+          {avatar ? (
+            <img src={avatar} alt="" className="h-[34px] w-[34px] rounded-full object-cover" />
+          ) : (
+            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-gold text-[12.5px] font-semibold text-accent-foreground">
+              {initials(profile?.full_name || profile?.email)}
+            </span>
+          )}
+        </Link>
+        <button
+          type="button"
+          onClick={signOut}
+          aria-label="Sair"
+          title="Sair"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-sidebar-icon hover:bg-sidebar-hover hover:text-white"
+        >
+          <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </button>
+      </div>
+    );
   return (
     <div className="flex items-center gap-2.5 border-t border-sidebar-border px-2 pt-3">
       <Link to={to} onClick={onNavigate} className="flex min-w-0 flex-grow items-center gap-2.5 rounded-lg p-1 hover:bg-sidebar-hover">
@@ -231,6 +268,23 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
   const { isImpersonating, impersonatedName, stopImpersonation } = useImpersonation();
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Menu lateral recolhido (só no computador): começa aberto e o portal lembra a escolha.
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("ft:menuRecolhido") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleMenu = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem("ft:menuRecolhido", c ? "0" : "1");
+      } catch {
+        /* navegador sem armazenamento: vale só nesta visita */
+      }
+      return !c;
+    });
 
   const isAdmin = profile?.role === "admin";
   const isSuperAdmin = profile?.is_super_admin === true;
@@ -253,10 +307,15 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
         {/* Menu lateral (desktop): fixo na tela; só a lista de itens rola se faltar espaço.
             Fixo e não "sticky": as gavetas (avisos, leitura) travam a rolagem da página ao abrir,
             e um menu sticky voltava para o topo do documento, como se a página tivesse rolado. */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col bg-sidebar px-4 pb-5 pt-7 text-sidebar-foreground lg:flex">
-          <div className={cn("flex items-center gap-3 px-2", area === "aluno" ? "pb-7" : "pb-3.5")}>
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar pb-5 pt-7 text-sidebar-foreground lg:flex",
+            collapsed ? "w-[76px] px-3" : "w-[248px] px-4",
+          )}
+        >
+          <div className={cn("flex items-center gap-3", collapsed ? "justify-center" : "px-2", area === "aluno" ? "pb-7" : "pb-3.5")}>
             <Monogram />
-            <div className="flex flex-col gap-0.5">
+            <div className={cn("flex flex-col gap-0.5", collapsed && "hidden")}>
               <span className="text-[18px] font-semibold leading-[1.1] tracking-[-0.01em] text-sidebar-title">Formação Teológica</span>
               <Eyebrow className={area === "aluno" ? "text-sidebar-sub" : "text-sidebar-primary"}>
                 {area === "aluno" ? "Portal do aluno" : "Gestão"}
@@ -264,24 +323,30 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
             </div>
           </div>
 
-          {area === "gestao" && <CohortSwitcher />}
+          {area === "gestao" && <CohortSwitcher compact={collapsed} />}
 
-          <ScrollNav label={area === "aluno" ? "Menu principal" : "Menu de gestão"} gap={area === "aluno" ? "gap-[22px]" : "gap-2.5"}>
-            <NavLinks groups={groups} pathname={pathname} />
+          <ScrollNav label={area === "aluno" ? "Menu principal" : "Menu de gestão"} gap={collapsed ? "gap-2.5" : area === "aluno" ? "gap-[22px]" : "gap-2.5"}>
+            <NavLinks groups={groups} pathname={pathname} compact={collapsed} />
           </ScrollNav>
 
-          {area === "aluno" && selectedCohort && (
+          {area === "aluno" && selectedCohort && !collapsed && (
             <div className="mt-4 flex flex-col gap-1 border-t border-sidebar-border px-3 py-4">
               <Eyebrow className="text-sidebar-muted">Turma</Eyebrow>
               <span className="text-sm font-medium text-sidebar-title">{selectedCohort.name}</span>
             </div>
           )}
           <div className={cn(area === "gestao" && "mt-3")}>
-            <ProfileRow to={profilePath} />
+            <ProfileRow to={profilePath} compact={collapsed} />
           </div>
+          {/* Assinatura do portal: aparece só com o mouse em cima, como no portal antigo. */}
+          {!collapsed && (
+            <p className="m-0 cursor-default select-none px-3 pt-2 text-[10px] text-sidebar-foreground opacity-0 transition-opacity duration-500 hover:opacity-40">
+              Desenvolvido por Bruno Louzada
+            </p>
+          )}
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-[248px]">
+        <div className={cn("flex min-w-0 flex-1 flex-col", collapsed ? "lg:pl-[76px]" : "lg:pl-[248px]")}>
           {isImpersonating && (
             <div className="z-50 flex shrink-0 items-center justify-between gap-3 border-b border-gold-line bg-gold-tint px-4 py-2 text-sm text-foreground">
               <span>
@@ -294,8 +359,18 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
           )}
 
           {/* Cabeçalho desktop */}
-          <header className="hidden h-16 shrink-0 items-center justify-between border-b border-border px-14 lg:flex">
+          <header className="hidden h-16 shrink-0 items-center justify-between border-b border-border pl-2 pr-14 lg:flex">
             <div className="flex items-center gap-2.5 font-mono text-xs tracking-[0.04em] text-muted-foreground">
+              <button
+                type="button"
+                onClick={toggleMenu}
+                aria-label={collapsed ? "Abrir o menu" : "Recolher o menu"}
+                aria-expanded={!collapsed}
+                title={collapsed ? "Abrir o menu" : "Recolher o menu"}
+                className="mr-3 flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 hover:bg-secondary hover:text-foreground"
+              >
+                {collapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.75} /> : <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} />}
+              </button>
               <span>{area === "aluno" ? "Portal" : "Gestão"}</span>
               <span className="text-[#B8B3A7]">/</span>
               <span className="text-foreground">{current}</span>
