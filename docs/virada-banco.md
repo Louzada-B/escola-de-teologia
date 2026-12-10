@@ -2,6 +2,8 @@
 
 Complemento de `mudancas-no-banco.md`: aqui fica só o que **já foi aplicado no staging** (branch `redesign`) e o que precisa ser feito na produção no dia da virada (meta: 19/02/2027). Atualizado em 04/12/2026.
 
+O passo a passo do dia, com conferências e como voltar atrás, está no doc [Roteiro da virada](https://claude.ai/artifact/RYjXXCfyEF732xbnAgL8bF). O SQL para voltar ao portal antigo está em `supabase/rollback/virada_voltar_portal_antigo.sql`.
+
 ## Migrações aplicadas no staging (rodar na produção nesta ordem)
 
 | Arquivo | O que faz |
