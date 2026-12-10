@@ -28,12 +28,12 @@ import GestaoTCC from "./pages/gestao/GestaoTCC";
 import GestaoAvisos from "./pages/gestao/GestaoAvisos";
 import GestaoAvaliacoes from "./pages/gestao/GestaoAvaliacoes";
 import GestaoTurmas from "./pages/gestao/GestaoTurmas";
+import GestaoImportar from "./pages/gestao/GestaoImportar";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
 import NotFound from "./pages/NotFound";
 import GestaoHome from "./pages/gestao/GestaoHome";
-import GestaoSection from "./pages/gestao/GestaoSection";
 
 const queryClient = new QueryClient();
 
@@ -61,9 +61,6 @@ function HomeByRole() {
 }
 
 // Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
-const GESTAO_SECTIONS: { path: string; section: string; adminOnly?: boolean }[] = [
-  { path: "importar", section: "import" },
-];
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -115,6 +112,7 @@ const App = () => (
                 <Route path="/gestao/avisos" element={<Gestao><GestaoAvisos /></Gestao>} />
                 <Route path="/gestao/avaliacoes" element={<Gestao adminOnly><GestaoAvaliacoes /></Gestao>} />
                 <Route path="/gestao/turmas" element={<Gestao><GestaoTurmas /></Gestao>} />
+                <Route path="/gestao/importar" element={<Gestao><GestaoImportar /></Gestao>} />
                 <Route path="/gestao/ver-como-aluno" element={<Navigate to="/gestao/alunos" replace />} />
                 {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
                 <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
@@ -122,13 +120,6 @@ const App = () => (
                 <Route path="/gestao/eventos" element={<Navigate to="/gestao/turmas" replace />} />
                 {/* Sem certificado digital (04/12): o impresso é entregue na formatura. Quem concluiu está em Análises. */}
                 <Route path="/gestao/certificados" element={<Navigate to="/gestao/analises" replace />} />
-                {GESTAO_SECTIONS.map((s) => (
-                  <Route
-                    key={s.path}
-                    path={`/gestao/${s.path}`}
-                    element={<Gestao adminOnly={s.adminOnly}><GestaoSection section={s.section} /></Gestao>}
-                  />
-                ))}
                 {/* Endereços antigos da gestão */}
                 <Route path="/dashboard/professor" element={<Navigate to="/gestao" replace />} />
                 <Route path="/dashboard/analises" element={<Navigate to="/gestao/analises" replace />} />
