@@ -70,8 +70,16 @@ function useCohortFacts(enabled: boolean) {
 export default function ProfilePage() {
   const { user, profile, refreshProfile, signOut, markPasswordChanged } = useAuth();
   const { isImpersonating } = useImpersonation();
-  const { selectedCohort } = useCohort();
+  const { selectedCohort, cohorts } = useCohort();
   const isStudent = profile?.role === "aluno";
+  // Gestão: acesso, turmas e desde quando (no lugar dos fatos da turma do aluno).
+  const staffFacts = !isStudent && profile
+    ? ([
+        ["Acesso", profile.is_super_admin ? "Admin principal" : profile.role === "admin" ? "Admin" : "Professor"],
+        ["Turmas", cohorts.length ? `${cohorts.length} ${cohorts.length === 1 ? "turma" : "turmas"} · ${cohorts.filter((c) => c.is_active).length} ativa${cohorts.filter((c) => c.is_active).length === 1 ? "" : "s"}` : "—"],
+        ["Na gestão desde", profile.created_at ? `${profile.created_at.slice(5, 7)}/${profile.created_at.slice(0, 4)}` : "—"],
+      ] as const)
+    : null;
   const facts = useCohortFacts(isStudent);
   const push = usePushNotifications();
   const photo = useRef<HTMLInputElement>(null);
@@ -215,14 +223,15 @@ export default function ProfilePage() {
             {isStudent ? selectedCohort?.name || "Aluno" : profile?.role === "admin" ? "Gestão · administração" : "Gestão · professor"}
           </span>
         </div>
-        {isStudent && facts && (
+        {((isStudent && facts) || staffFacts) && (
           <dl className="m-0 grid shrink-0 grid-cols-3 rounded-[10px] border border-border">
             {(
-              [
-                ["Início", facts.start],
-                [facts.endLabel, facts.end],
-                ["Módulo atual", facts.module ?? "—"],
-              ] as const
+              staffFacts ??
+              ([
+                ["Início", facts!.start],
+                [facts!.endLabel, facts!.end],
+                ["Módulo atual", facts!.module ?? "—"],
+              ] as const)
             ).map(([dt, dd], i) => (
               <div key={dt} className={cn("flex flex-col gap-1 px-3.5 py-3.5 sm:px-5", i > 0 && "border-l border-border")}>
                 <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground sm:text-[10.5px]">{dt}</dt>
@@ -255,7 +264,11 @@ export default function ProfilePage() {
               {nameError ? (
                 <span className="text-[12.5px] text-destructive">Informe seu nome.</span>
               ) : (
-                <span className={help}>É assim que ele aparece para a coordenação e no certificado.</span>
+                <span className={help}>
+                  {isStudent
+                    ? "É assim que ele aparece para a coordenação e na lista de formandos."
+                    : "É assim que ele aparece na gestão, nos avisos e nas avaliações de TCC."}
+                </span>
               )}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -270,13 +283,14 @@ export default function ProfilePage() {
                 placeholder="(51) 99999-0000"
                 autoComplete="tel-national"
               />
+              {!isStudent && <span className={help}>Só a coordenação vê. Os alunos não têm acesso ao seu telefone.</span>}
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="p-email" className={label}>
                 E-mail
               </label>
               <AccessInput id="p-email" value={profile?.email || ""} disabled className="bg-subtle text-ink-3" />
-              <span className={help}>É o seu login. Para trocar, fale com a coordenação.</span>
+              <span className={help}>É o seu login. Para trocar, fale com {isStudent ? "a coordenação" : "outro admin"}.</span>
             </div>
             <div className="flex gap-2.5 pt-1">
               <button
@@ -360,7 +374,16 @@ export default function ProfilePage() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          {/* Notificações */}
+          {/* Notificações: só o aluno recebe; a gestão vê as pendências no Painel da turma. */}
+          {!isStudent ? (
+            <section className={card}>
+              <h2 className="m-0 text-[19px] font-semibold">Notificações</h2>
+              <span className="text-[13.5px] leading-normal text-ink-3">
+                A gestão ainda não recebe notificações no celular. As pendências (TCC aguardando avaliação, questionário que falta criar, alunos em
+                risco) aparecem no Painel da turma.
+              </span>
+            </section>
+          ) : (
           <section className={card} aria-labelledby="p-notif">
             <span className="flex flex-col gap-1">
               <h2 id="p-notif" className="m-0 text-[19px] font-semibold">
@@ -465,6 +488,7 @@ export default function ProfilePage() {
               chegam enquanto o navegador estiver aberto.
             </p>
           </section>
+          )}
 
           {/* Sair */}
           {!isImpersonating && (

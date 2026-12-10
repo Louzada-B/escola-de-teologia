@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check, ChevronsUpDown, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -189,6 +189,33 @@ function ProfileRow({ to, onNavigate }: { to: string; onNavigate?: () => void })
 
 /* ── Shell ─────────────────────────────────────────────────────────── */
 
+/** Menu lateral com rolagem: em tela baixa, um degradê no pé mostra que há mais itens. */
+function ScrollNav({ label, gap, children }: { label: string; gap: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+  return (
+    <div className="relative flex min-h-0 flex-grow flex-col">
+      <nav ref={ref} aria-label={label} className={cn("flex min-h-0 flex-grow flex-col overflow-y-auto sidebar-scroll", gap)}>
+        {children}
+      </nav>
+      {more && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-sidebar to-transparent" />}
+    </div>
+  );
+}
+
 export default function AppShell({ area, children }: { area: Area; children: ReactNode }) {
   return (
     <InboxProvider>
@@ -239,9 +266,9 @@ function AppShellFrame({ area, children }: { area: Area; children: ReactNode }) 
 
           {area === "gestao" && <CohortSwitcher />}
 
-          <nav aria-label={area === "aluno" ? "Menu principal" : "Menu de gestão"} className={cn("flex min-h-0 flex-grow flex-col overflow-y-auto sidebar-scroll", area === "aluno" ? "gap-[22px]" : "gap-2.5")}>
+          <ScrollNav label={area === "aluno" ? "Menu principal" : "Menu de gestão"} gap={area === "aluno" ? "gap-[22px]" : "gap-2.5"}>
             <NavLinks groups={groups} pathname={pathname} />
-          </nav>
+          </ScrollNav>
 
           {area === "aluno" && selectedCohort && (
             <div className="mt-4 flex flex-col gap-1 border-t border-sidebar-border px-3 py-4">
