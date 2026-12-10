@@ -129,7 +129,7 @@ export default function LoginPage() {
     <AccessLayout>
       {view === "entrar" && (
         <form onSubmit={submitLogin} noValidate className="flex flex-col gap-[22px]">
-          <AccessTitle title="Entrar">Use o e-mail cadastrado pela coordenação.</AccessTitle>
+          <AccessTitle title="Entrar" />
           {emailField("ac-email")}
           <PasswordInput
             id="ac-pw"
@@ -154,17 +154,9 @@ export default function LoginPage() {
           <PrimaryButton busy={busy} busyLabel="Entrando…">
             Entrar
           </PrimaryButton>
-          <div className="h-px bg-border" />
-          <div className="flex flex-col gap-1 text-sm leading-[1.55] text-ink-3">
-            <span className="font-semibold text-foreground">Primeiro acesso?</span>
-            <span>
-              Entre com a senha de 6 números que chegou no seu e-mail de boas-vindas. Em seguida, você cria a sua
-              própria senha.
-            </span>
-            <span>
-              Não encontrou o e-mail? <TextLink onClick={() => go("reenviar")}>Reenviar o e-mail de boas-vindas</TextLink>.
-            </span>
-          </div>
+          <p className="m-0 text-center text-sm">
+            <TextLink onClick={() => go("reenviar")}>Primeiro acesso ou não recebeu a senha?</TextLink>
+          </p>
           <InstallApp />
         </form>
       )}
@@ -212,9 +204,12 @@ export default function LoginPage() {
         <form onSubmit={sendWelcome} noValidate className="flex flex-col gap-[22px]">
           <BackLink onClick={() => go("entrar")} />
           <AccessTitle title="Primeiro acesso">
-            Informe o e-mail cadastrado pela coordenação. Reenviamos o e-mail de boas-vindas com a mesma senha de 6
-            números.
+            Entre com a senha de 6 números que chegou no seu e-mail de boas-vindas. Em seguida, você cria a sua própria
+            senha.
           </AccessTitle>
+          <p className="-mt-2 m-0 text-[15px] leading-[1.55] text-ink-3">
+            Não encontrou o e-mail? Informe o e-mail cadastrado pela coordenação e reenviamos, com a mesma senha.
+          </p>
           {emailField("ac-email3")}
           {error && <ErrorBox>{error}</ErrorBox>}
           <PrimaryButton busy={busy} busyLabel="Enviando…">

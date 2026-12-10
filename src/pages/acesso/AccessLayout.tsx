@@ -10,19 +10,15 @@ import { cn } from "@/lib/utils";
 export default function AccessLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <section className="hidden w-[560px] shrink-0 flex-col justify-between bg-sidebar px-14 py-12 text-[#E9E4D8] lg:flex">
+      <section className="hidden w-[560px] shrink-0 flex-col bg-sidebar px-14 py-12 text-[#E9E4D8] lg:flex">
         <Brand dark />
-        <figure className="m-0 flex flex-col gap-5">
+        <figure className="m-0 my-auto flex flex-col gap-5">
           <blockquote className="m-0 text-[34px] font-light leading-[1.3] tracking-[-0.025em] text-white">
             “Procura apresentar-te a Deus aprovado, como obreiro que não tem de que se envergonhar, que maneja bem
             a palavra da verdade.”
           </blockquote>
           <figcaption className="font-mono text-xs uppercase tracking-[0.08em] text-gold-light">2 Timóteo 2.15</figcaption>
         </figure>
-        <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 font-mono text-[11.5px] text-sidebar-sub">
-          <span>Escola de Teologia · Brasa Church</span>
-          <span>Dúvidas? Fale com a coordenação</span>
-        </div>
       </section>
 
       <section className="flex flex-grow flex-col">
