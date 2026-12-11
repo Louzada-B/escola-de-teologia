@@ -11,6 +11,7 @@ import { deviceLabel, usePushNotifications } from "@/hooks/usePushNotifications"
 import { lessonHasPassed } from "@/lib/cohortDateUtils";
 import { ddmm } from "@/lib/ptDates";
 import { cn } from "@/lib/utils";
+import { prepareAvatar } from "@/lib/avatarImage";
 
 const fullDate = (d: string) => {
   const [y, m, day] = d.split("-");
@@ -137,17 +138,28 @@ export default function ProfilePage() {
       toast.error("Escolha uma imagem (JPG ou PNG).");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("A foto tem mais de 5 MB. Escolha uma menor.");
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("A foto tem mais de 20 MB. Escolha uma menor.");
       return;
     }
     setUploading(true);
     try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      // Recorta no centro e reduz para 320 px; se o navegador não conseguir
+      // (formato que ele não lê), envia a original, desde que caiba em 5 MB.
+      let body: Blob = file;
+      let ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      try {
+        body = await prepareAvatar(file);
+        ext = "jpg";
+      } catch {
+        if (file.size > 5 * 1024 * 1024) throw new Error("Não foi possível reduzir esta foto. Escolha uma JPG ou PNG de até 5 MB.");
+      }
       const path = `${user.id}/avatar.${ext}`;
       const { data: existing } = await supabase.storage.from("avatars").list(user.id);
       if (existing?.length) await supabase.storage.from("avatars").remove(existing.map((f) => `${user.id}/${f.name}`));
-      const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, body, { upsert: true, contentType: body.type || file.type });
       if (upErr) throw upErr;
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
       const { error } = await supabase.from("profiles").update({ avatar_url: `${data.publicUrl}?t=${Date.now()}` }).eq("id", user.id);
