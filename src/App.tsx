@@ -1,40 +1,66 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CohortProvider } from "@/contexts/CohortContext";
 import { ImpersonationProvider } from "@/contexts/ImpersonationContext";
 import { ProtectedRoute, ProfessorRoute, AdminRoute } from "@/components/ProtectedRoute";
-import AppLayout from "@/components/AppLayout";
-import Index from "./pages/Index";
-import AuthPage from "./pages/AuthPage";
-import DefinirSenhaPage from "./pages/DefinirSenhaPage";
+import AppShell from "@/components/layout/AppShell";
+import LoginPage from "./pages/acesso/LoginPage";
+import CreatePasswordPage from "./pages/acesso/CreatePasswordPage";
 import DashboardHome from "./pages/DashboardHome";
 import LessonsPage from "./pages/LessonsPage";
 import ReadingPage from "./pages/ReadingPage";
-import AnnouncementsPage from "./pages/AnnouncementsPage";
 import CalendarPage from "./pages/CalendarPage";
 import QuizzesPage from "./pages/QuizzesPage";
-import BooksPage from "./pages/BooksPage";
-import ProfessorPage from "./pages/ProfessorPage";
-import AttendancePage from "./pages/AttendancePage";
 import ProfilePage from "./pages/ProfilePage";
-import AnalyticsPage from "./pages/AnalyticsPage";
-import TestimonialsPage from "./pages/TestimonialsPage";
+import GestaoAnalises from "./pages/gestao/GestaoAnalises";
+import GestaoAulas from "./pages/gestao/GestaoAulas";
+import GestaoQuestionarios from "./pages/gestao/GestaoQuestionarios";
+import GestaoMateriais from "./pages/gestao/GestaoMateriais";
+import GestaoAlunos from "./pages/gestao/GestaoAlunos";
+import GestaoPresenca from "./pages/gestao/GestaoPresenca";
+import GestaoLeituras from "./pages/gestao/GestaoLeituras";
+import GestaoTCC from "./pages/gestao/GestaoTCC";
+import GestaoAvisos from "./pages/gestao/GestaoAvisos";
+import GestaoAvaliacoes from "./pages/gestao/GestaoAvaliacoes";
+import GestaoTurmas from "./pages/gestao/GestaoTurmas";
+import GestaoImportar from "./pages/gestao/GestaoImportar";
 import EvaluationPage from "./pages/EvaluationPage";
 import ExtraMaterialsPage from "./pages/ExtraMaterialsPage";
 import TCCPage from "./pages/TCCPage";
 import NotFound from "./pages/NotFound";
+import GestaoHome from "./pages/gestao/GestaoHome";
 
 const queryClient = new QueryClient();
 
-const DashboardLayout = ({ children }: { children: React.ReactNode }) => (
+/** Área do aluno: login obrigatório + estrutura do aluno. */
+const Aluno = ({ children }: { children: ReactNode }) => (
   <ProtectedRoute>
-    <AppLayout>{children}</AppLayout>
+    <AppShell area="aluno">{children}</AppShell>
   </ProtectedRoute>
 );
+
+/** Área de gestão: professor ou admin + estrutura da gestão. */
+const Gestao = ({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) => (
+  <ProtectedRoute>
+    <ProfessorRoute>
+      <AppShell area="gestao">{adminOnly ? <AdminRoute>{children}</AdminRoute> : children}</AppShell>
+    </ProfessorRoute>
+  </ProtectedRoute>
+);
+
+/** Professor e admin têm um painel próprio; o aluno fica no Painel do aluno. */
+function HomeByRole() {
+  const { profile } = useAuth();
+  if (profile?.role === "professor" || profile?.role === "admin") return <Navigate to="/gestao" replace />;
+  return <DashboardHome />;
+}
+
+// Rota nova da gestão → aba da gestão antiga, até cada tela ser redesenhada.
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -42,43 +68,65 @@ const App = () => (
       <AuthProvider>
         <CohortProvider>
           <ImpersonationProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/auth" element={<AuthPage />} />
-              <Route path="/definir-senha" element={<DefinirSenhaPage />} />
-              <Route path="/dashboard" element={<DashboardLayout><DashboardHome /></DashboardLayout>} />
-              <Route path="/dashboard/aulas" element={<DashboardLayout><LessonsPage /></DashboardLayout>} />
-              <Route path="/dashboard/leitura" element={<DashboardLayout><ReadingPage /></DashboardLayout>} />
-              <Route path="/dashboard/avisos" element={<DashboardLayout><AnnouncementsPage /></DashboardLayout>} />
-              <Route path="/dashboard/calendario" element={<DashboardLayout><CalendarPage /></DashboardLayout>} />
-              <Route path="/dashboard/questionarios" element={<DashboardLayout><QuizzesPage /></DashboardLayout>} />
-              <Route path="/dashboard/livros" element={<DashboardLayout><BooksPage /></DashboardLayout>} />
-              <Route path="/dashboard/presenca" element={<DashboardLayout><AttendancePage /></DashboardLayout>} />
-              <Route path="/dashboard/testemunhos" element={<DashboardLayout><TestimonialsPage /></DashboardLayout>} />
-              <Route path="/dashboard/avaliacao" element={<DashboardLayout><EvaluationPage /></DashboardLayout>} />
-              <Route path="/dashboard/materiais" element={<DashboardLayout><ExtraMaterialsPage /></DashboardLayout>} />
-              <Route path="/dashboard/tcc" element={<DashboardLayout><TCCPage /></DashboardLayout>} />
-              <Route path="/dashboard/perfil" element={<DashboardLayout><ProfilePage /></DashboardLayout>} />
-              <Route path="/dashboard/professor" element={
-                <ProtectedRoute>
-                  <ProfessorRoute>
-                    <AppLayout><ProfessorPage /></AppLayout>
-                  </ProfessorRoute>
-                </ProtectedRoute>
-              } />
-              <Route path="/dashboard/analises" element={
-                <ProtectedRoute>
-                  <AdminRoute>
-                    <AppLayout><AnalyticsPage /></AppLayout>
-                  </AdminRoute>
-                </ProtectedRoute>
-              } />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </BrowserRouter>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <Routes>
+                {/* O endereço principal abre direto o login (a página pública saiu). */}
+                <Route path="/" element={<Navigate to="/auth" replace />} />
+                <Route path="/auth" element={<LoginPage />} />
+                {/* Primeiro acesso: o guarda de rotas manda para cá quem ainda tem a senha provisória. */}
+                <Route path="/primeiro-acesso" element={<CreatePasswordPage mode="primeiro" />} />
+                {/* Link de "Esqueci minha senha" (e convites antigos por link). */}
+                <Route path="/definir-senha" element={<CreatePasswordPage mode="link" />} />
+
+                {/* Aluno */}
+                <Route path="/dashboard" element={<Aluno><HomeByRole /></Aluno>} />
+                <Route path="/dashboard/aulas" element={<Aluno><LessonsPage /></Aluno>} />
+                <Route path="/dashboard/leitura" element={<Aluno><ReadingPage /></Aluno>} />
+                <Route path="/dashboard/questionarios" element={<Aluno><QuizzesPage /></Aluno>} />
+                <Route path="/dashboard/materiais" element={<Aluno><ExtraMaterialsPage /></Aluno>} />
+                <Route path="/dashboard/calendario" element={<Aluno><CalendarPage /></Aluno>} />
+                <Route path="/dashboard/tcc" element={<Aluno><TCCPage /></Aluno>} />
+                <Route path="/dashboard/perfil" element={<Aluno><ProfilePage /></Aluno>} />
+                {/* Avaliação do curso: fora do menu, só abre no fim do curso (vira parte da Conclusão). */}
+                <Route path="/dashboard/avaliacao" element={<Aluno><EvaluationPage /></Aluno>} />
+
+                {/* Telas que saíram no redesign: endereços antigos (links, e-mails, notificações) vão para o Painel. */}
+                <Route path="/dashboard/avisos" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard/presenca" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard/livros" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard/testemunhos" element={<Navigate to="/dashboard" replace />} />
+
+                {/* Gestão */}
+                <Route path="/gestao" element={<Gestao><GestaoHome /></Gestao>} />
+                <Route path="/gestao/analises" element={<Gestao adminOnly><GestaoAnalises /></Gestao>} />
+                <Route path="/gestao/perfil" element={<Gestao><ProfilePage /></Gestao>} />
+                <Route path="/gestao/aulas" element={<Gestao><GestaoAulas /></Gestao>} />
+                <Route path="/gestao/questionarios" element={<Gestao><GestaoQuestionarios /></Gestao>} />
+                <Route path="/gestao/materiais" element={<Gestao><GestaoMateriais /></Gestao>} />
+                <Route path="/gestao/alunos" element={<Gestao adminOnly><GestaoAlunos /></Gestao>} />
+                <Route path="/gestao/presenca" element={<Gestao><GestaoPresenca /></Gestao>} />
+                <Route path="/gestao/leituras" element={<Gestao><GestaoLeituras /></Gestao>} />
+                <Route path="/gestao/tcc" element={<Gestao><GestaoTCC /></Gestao>} />
+                <Route path="/gestao/avisos" element={<Gestao><GestaoAvisos /></Gestao>} />
+                <Route path="/gestao/avaliacoes" element={<Gestao adminOnly><GestaoAvaliacoes /></Gestao>} />
+                <Route path="/gestao/turmas" element={<Gestao><GestaoTurmas /></Gestao>} />
+                <Route path="/gestao/importar" element={<Gestao><GestaoImportar /></Gestao>} />
+                <Route path="/gestao/ver-como-aluno" element={<Navigate to="/gestao/alunos" replace />} />
+                {/* Senhas temporárias agora ficam dentro de Alunos (decidido em 04/12). */}
+                <Route path="/gestao/senhas-temporarias" element={<Navigate to="/gestao/alunos?filtro=senha" replace />} />
+                {/* Eventos saiu do menu (04/12): aulas e prazos já entram sozinhos no calendário; a formatura fica em Turmas. */}
+                <Route path="/gestao/eventos" element={<Navigate to="/gestao/turmas" replace />} />
+                {/* Sem certificado digital (04/12): o impresso é entregue na formatura. Quem concluiu está em Análises. */}
+                <Route path="/gestao/certificados" element={<Navigate to="/gestao/analises" replace />} />
+                {/* Endereços antigos da gestão */}
+                <Route path="/dashboard/professor" element={<Navigate to="/gestao" replace />} />
+                <Route path="/dashboard/analises" element={<Navigate to="/gestao/analises" replace />} />
+
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </BrowserRouter>
           </ImpersonationProvider>
         </CohortProvider>
       </AuthProvider>

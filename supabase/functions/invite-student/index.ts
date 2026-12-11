@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { notifyAdmin, notifyEmailWrap, toAsciiSubject, cleanHtml } from "../_shared/notify.ts";
+import { notifyAdmin, notifyEmailWrap } from "../_shared/notify.ts";
+import { sendReturningEmail, sendWelcomeEmail } from "../_shared/welcome.ts";
 
 // Convites antigos (magic link via inviteUserByEmail) continuam funcionando
 // normalmente pra quem já recebeu esse e-mail — essa function não mexe nisso,
@@ -11,62 +11,6 @@ import { notifyAdmin, notifyEmailWrap, toAsciiSubject, cleanHtml } from "../_sha
 
 function generatePassword(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
-}
-
-async function sendWelcomeEmail(email: string, fullName: string, password: string) {
-  const smtpUser = Deno.env.get("SMTP_USER")!;
-  const smtpPass = Deno.env.get("SMTP_PASS")!;
-  const smtpHost = Deno.env.get("SMTP_HOST")!;
-  const smtpPort = Number(Deno.env.get("SMTP_PORT") ?? "465");
-
-  const client = new SMTPClient({
-    connection: { hostname: smtpHost, port: smtpPort, tls: true,
-      auth: { username: smtpUser, password: smtpPass } },
-  });
-
-  const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;background:#f0f4f8;padding:24px;">
-<div style="background:#ffffff;border-radius:8px;max-width:520px;margin:0 auto;overflow:hidden;">
-<div style="background:#1a2e52;padding:32px 40px 28px;text-align:center;">
-  <h1 style="color:#ffffff;font-size:20px;font-weight:700;margin:0;letter-spacing:0.5px;">Formação Teológica</h1>
-  <p style="color:#8fabd4;font-size:12px;margin:4px 0 0;letter-spacing:1px;text-transform:uppercase;">Portal Acadêmico</p>
-</div>
-  <div style="padding:36px 40px;">
-    <h2 style="color:#1a2e52;font-size:22px;font-weight:700;margin:0 0 12px;">Bem-vindo(a) à Formação Teológica!</h2>
-    <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 20px;">Olá, <strong style="color:#1a2e52;">${fullName || "aluno(a)"}</strong>!</p>
-    <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 20px;">Sua conta no <strong>Portal da Formação Teológica</strong> já está pronta. Use os dados abaixo para acessar:</p>
-
-    <div style="background:#f7f8fa;border:1px solid #e8ecf1;border-radius:8px;padding:20px 24px;margin:0 0 24px;">
-      <p style="margin:0 0 8px;font-size:13px;color:#8a9ab0;text-transform:uppercase;letter-spacing:0.5px;">E-mail</p>
-      <p style="margin:0 0 18px;font-size:16px;color:#1a2e52;font-weight:600;">${email}</p>
-      <p style="margin:0 0 8px;font-size:13px;color:#8a9ab0;text-transform:uppercase;letter-spacing:0.5px;">Senha provisória</p>
-      <p style="margin:0;font-size:26px;color:#1a2e52;font-weight:700;letter-spacing:6px;">${password}</p>
-    </div>
-
-    <div style="text-align:center;margin:28px 0;">
-      <a href="https://formacaoteologica.brasachurch.com/auth" style="display:inline-block;background:#1a2e52;color:#ffffff;padding:14px 36px;border-radius:6px;font-size:15px;font-weight:600;text-decoration:none;">Acessar o portal</a>
-    </div>
-
-    <div style="background:#FDF3E0;border-radius:6px;padding:16px 20px;margin:0 0 8px;">
-      <p style="margin:0;font-size:13px;color:#7a5c1e;line-height:1.6;"><strong>Recomendamos trocar essa senha</strong> assim que você acessar pela primeira vez. É só ir em <strong>Perfil → Alterar senha</strong>, dentro do portal.</p>
-    </div>
-
-    <hr style="border:none;border-top:1px solid #e8ecf1;margin:24px 0;">
-    <p style="font-size:13px;color:#8a9ab0;margin-bottom:8px;">Se você não esperava este e-mail, por favor ignore.</p>
-  </div>
-  <div style="background:#f8f9fb;border-top:1px solid #e8ecf1;padding:20px 40px;text-align:center;">
-    <p style="color:#8a9ab0;font-size:12px;margin:0;line-height:1.6;">Formação Teológica — Portal Acadêmico<br>Este é um e-mail automático, por favor não responda.</p>
-  </div>
-</div>
-</div>`;
-
-  await client.send({
-    from: `Formação Teológica <${smtpUser}>`,
-    to: email,
-    subject: toAsciiSubject("Bem-vindo(a) a Formacao Teologica - seus dados de acesso"),
-    html: cleanHtml(html),
-  });
-  await client.close();
 }
 
 Deno.serve(async (req) => {
@@ -163,6 +107,8 @@ Deno.serve(async (req) => {
 
         let userId: string;
         let resent = false;
+        // Já tinha conta e já entrou alguma vez (ex.: não concluiu e recomeça numa turma nova).
+        let returning = false;
 
         if (existingProfiles) {
           userId = existingProfiles.id;
@@ -208,6 +154,10 @@ Deno.serve(async (req) => {
               });
               continue;
             }
+          } else {
+            const { data: already } = await adminClient
+              .from("cohort_students").select("user_id").eq("cohort_id", cohortId).eq("user_id", userId).maybeSingle();
+            returning = !already;
           }
         } else {
           // Aluno novo: cria já com senha de 6 dígitos e conta confirmada -- sem link nenhum.
@@ -247,7 +197,18 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        results.push({ email, success: true, resent });
+        if (returning) {
+          // Sem senha nova: só avisa que a matrícula na turma está feita.
+          const { data: cohortRow } = await adminClient.from("cohorts").select("name").eq("id", cohortId).maybeSingle();
+          try {
+            await sendReturningEmail(email, fullName, cohortRow?.name || "nova turma");
+          } catch (mailErr: any) {
+            results.push({ email, success: false, error: `Incluído na turma, mas o e-mail de aviso falhou (${mailErr?.message || mailErr}). A senha continua a mesma de antes.` });
+            continue;
+          }
+        }
+
+        results.push({ email, success: true, resent, returning });
       } catch (err: any) {
         results.push({ email, success: false, error: err?.message || JSON.stringify(err) || "Erro desconhecido" });
       }

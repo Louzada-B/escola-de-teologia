@@ -1,83 +1,85 @@
-@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&family=Nunito+Sans:wght@300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-
+/*
+ * Tokens do redesign (dez/2026). Fonte única de cores, tipos e raios.
+ * Valores tirados das telas do Design "Formação Teológica — Painel do Aluno".
+ * Regras: sem sombras em cartões, sem degradês, sem verde. Concluído = azul e
+ * dourado; alerta = terracota.
+ */
 @layer base {
   :root {
-    --background: 40 25% 97%;
-    --foreground: 220 30% 15%;
+    --background: 43 28% 95%;          /* #F6F4EF fundo da página */
+    --foreground: 223 45% 16%;         /* #16203A texto principal */
 
-    --card: 40 20% 95%;
-    --card-foreground: 220 30% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 223 45% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 223 45% 16%;
 
-    --popover: 40 25% 97%;
-    --popover-foreground: 220 30% 15%;
+    --primary: 220 45% 22%;            /* #1F3051 azul-marinho: botões e links */
+    --primary-hover: 221 47% 17%;      /* #172440 */
+    --primary-foreground: 0 0% 100%;
 
-    --primary: 220 45% 22%;
-    --primary-foreground: 40 25% 97%;
+    --secondary: 42 26% 93%;           /* #F1EEE7 botão secundário / hover */
+    --secondary-foreground: 223 45% 16%;
 
-    --secondary: 40 20% 90%;
-    --secondary-foreground: 220 30% 15%;
+    --muted: 42 26% 93%;               /* #F1EEE7 */
+    --muted-foreground: 220 10% 46%;   /* #6A7282 texto de apoio */
 
-    --muted: 40 15% 92%;
-    --muted-foreground: 220 10% 45%;
+    --accent: 38 54% 54%;              /* #C99A48 dourado */
+    --accent-hover: 39 60% 60%;        /* #D6AA5A */
+    --accent-foreground: 221 47% 17%;  /* #172440 */
 
-    --accent: 38 55% 55%;
-    --accent-foreground: 220 45% 12%;
+    --gold-light: 39 59% 63%;          /* #D9B26A dourado no fundo escuro */
+    --gold-dark: 39 52% 41%;           /* #A07A32 hover de link, números */
+    --gold-ink: 38 62% 33%;            /* #8A6420 rótulos dourados sobre claro */
+    --gold-soft: 40 63% 92%;           /* #F7EEDC fundo de etiqueta */
+    --gold-tint: 40 65% 95%;           /* #FBF6EC faixa de destaque */
+    --gold-line: 40 56% 80%;           /* #E8D5AE borda da faixa */
 
-    --destructive: 0 65% 50%;
-    --destructive-foreground: 0 0% 98%;
+    --ink-2: 223 32% 22%;              /* #26304A */
+    --ink-3: 221 16% 35%;              /* #4A5367 parágrafos */
+    --ink-4: 220 12% 40%;              /* #5A6272 metadados */
+    --faint: 220 12% 59%;              /* #8B93A3 placeholder */
 
-    --border: 220 15% 85%;
-    --input: 220 15% 85%;
-    --ring: 220 45% 22%;
+    --destructive: 16 71% 32%;         /* #8A3517 terracota */
+    --destructive-mid: 18 61% 44%;     /* #B4552B */
+    --destructive-soft: 19 58% 92%;    /* #F6E5DD */
+    --destructive-foreground: 0 0% 100%;
 
-    --radius: 0.5rem;
+    --border: 43 21% 87%;              /* #E4E0D6 bordas de cartão */
+    --input: 41 19% 84%;               /* #DDD8CD bordas de campo */
+    --line-soft: 42 23% 91%;           /* #EEEBE4 divisórias internas */
+    --subtle: 45 33% 98%;              /* #FBFAF7 campo/área recuada */
+    --ring: 38 54% 54%;                /* foco dourado */
 
-    --sidebar-background: 220 45% 18%;
-    --sidebar-foreground: 40 20% 92%;
-    --sidebar-primary: 38 55% 55%;
-    --sidebar-primary-foreground: 220 45% 12%;
-    --sidebar-accent: 220 40% 25%;
-    --sidebar-accent-foreground: 40 20% 92%;
-    --sidebar-border: 220 35% 28%;
-    --sidebar-ring: 38 55% 55%;
+    --radius: 0.5rem;                  /* 8px; cartões usam rounded-xl (12px) */
 
-    --font-heading: 'Crimson Pro', Georgia, serif;
-    --font-body: 'Nunito Sans', system-ui, sans-serif;
-  }
+    --sidebar-background: 221 47% 17%; /* #172440 */
+    --sidebar-foreground: 221 16% 80%; /* #C4C9D4 itens */
+    --sidebar-primary: 39 59% 63%;     /* #D9B26A */
+    --sidebar-primary-foreground: 221 47% 17%;
+    --sidebar-accent: 222 44% 26%;     /* #25365E item ativo */
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-hover: 222 45% 22%;      /* #1E2D50 */
+    --sidebar-border: 222 39% 27%;     /* #2A3A60 */
+    --sidebar-ring: 39 59% 63%;
+    --sidebar-muted: 221 14% 55%;      /* #7D879C rótulos de grupo */
+    --sidebar-title: 43 39% 93%;       /* #F4F0E6 */
+    --sidebar-sub: 221 15% 61%;        /* #8E97AB */
+    --sidebar-raised: 221 47% 21%;     /* #1C2C4E seletor de turma */
+    --sidebar-raised-border: 222 39% 30%; /* #2F416A */
+    --sidebar-icon: 221 16% 73%;       /* #AEB5C4 */
 
-  .dark {
-    --background: 220 30% 8%;
-    --foreground: 40 20% 92%;
-    --card: 220 28% 12%;
-    --card-foreground: 40 20% 92%;
-    --popover: 220 28% 12%;
-    --popover-foreground: 40 20% 92%;
-    --primary: 38 55% 55%;
-    --primary-foreground: 220 45% 12%;
-    --secondary: 220 25% 18%;
-    --secondary-foreground: 40 20% 92%;
-    --muted: 220 20% 16%;
-    --muted-foreground: 220 10% 55%;
-    --accent: 38 55% 55%;
-    --accent-foreground: 220 45% 12%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 220 20% 22%;
-    --input: 220 20% 22%;
-    --ring: 38 55% 55%;
-    --sidebar-background: 220 35% 10%;
-    --sidebar-foreground: 40 20% 92%;
-    --sidebar-primary: 38 55% 55%;
-    --sidebar-primary-foreground: 220 45% 12%;
-    --sidebar-accent: 220 30% 16%;
-    --sidebar-accent-foreground: 40 20% 92%;
-    --sidebar-border: 220 25% 18%;
-    --sidebar-ring: 38 55% 55%;
+    --font-sans: 'Manrope', system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    /* aliases antigos, para as telas que ainda não foram redesenhadas */
+    --font-heading: var(--font-sans);
+    --font-body: var(--font-sans);
   }
 }
 
@@ -86,13 +88,29 @@
     @apply border-border;
   }
 
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-body);
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--accent));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -133,4 +151,18 @@
 @keyframes page-fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Corpo dos avisos (HTML do editor simples, já limpo por sanitizeHtml) */
+@layer components {
+  .aviso-body > * + * { margin-top: 0.85em; }
+  .aviso-body p { margin: 0; }
+  .aviso-body ul, .aviso-body ol { margin: 0; padding-left: 1.25em; }
+  .aviso-body ul { list-style: disc; }
+  .aviso-body ol { list-style: decimal; }
+  .aviso-body li + li { margin-top: 0.35em; }
+  .aviso-body li::marker { color: hsl(var(--gold-dark)); }
+  .aviso-body a { color: hsl(var(--primary)); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .aviso-body a:hover { color: hsl(var(--gold-dark)); }
+  .aviso-body strong, .aviso-body b { font-weight: 600; }
 }

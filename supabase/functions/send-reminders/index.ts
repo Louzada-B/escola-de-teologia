@@ -1,8 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-import { sendWebPush } from "./webpush.ts";
+import { PushGoneError, sendWebPush } from "./webpush.ts";
 import { notifyAdmin, notifyEmailWrap, toAsciiSubject, cleanHtml } from "../_shared/notify.ts";
+import { SITE_URL } from "../_shared/site.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -10,31 +11,55 @@ const smtpUser    = Deno.env.get("SMTP_USER")!;
 const smtpPass    = Deno.env.get("SMTP_PASS")!;
 const smtpHost    = Deno.env.get("SMTP_HOST")!;
 const smtpPort    = Number(Deno.env.get("SMTP_PORT") ?? "465");
-const vapidPub    = "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
+const vapidPub    = Deno.env.get("VAPID_PUBLIC_KEY") || "BPp1QQmJdq77A3OZClICx0U6NPWlj2gOF4jj6x0JQHmOnQJ5HpC1LZ1ts2aS26ID_FrGxpWXc-_1mss1KnMIc2k";
 const vapidPriv   = Deno.env.get("VAPID_PRIVATE_KEY")!;
 
-// Extrai raw private key d via PKCS8 -> JWK
+// A chave privada VAPID pode estar guardada de dois jeitos: o valor "cru" de
+// 32 bytes (o que geradores como o do web-push mostram) ou em PKCS#8. Os dois
+// viram o "d" em base64url que a assinatura usa.
 async function getRawPrivateKey(): Promise<string> {
-  const pad = "=".repeat((4 - (vapidPriv.length % 4)) % 4);
-  const b64 = (vapidPriv + pad).replace(/-/g, "+").replace(/_/g, "/");
-  const der = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-  const key = await crypto.subtle.importKey(
-    "pkcs8", der.buffer,
-    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]
-  );
+  const clean = vapidPriv.trim().replace(/^-----[^-]+-----|-----[^-]+-----$/g, "").replace(/\s+/g, "");
+  const pad = "=".repeat((4 - (clean.length % 4)) % 4);
+  const b64 = (clean + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+  if (bytes.length === 32) {
+    return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  }
+  const key = await crypto.subtle.importKey("pkcs8", bytes.buffer, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
   const jwk = await crypto.subtle.exportKey("jwk", key) as JsonWebKey;
-  return jwk.d!; // raw 32-byte private scalar in base64url
+  return jwk.d!;
 }
 const vapidEmail  = `mailto:${Deno.env.get("SMTP_USER")}`;
 
 
 async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[], title: string, body: string, url: string) {
-  if (!vapidPriv) return;
+  if (!vapidPriv) {
+    console.warn("[sendPush] VAPID_PRIVATE_KEY não configurada; push não enviado");
+    return;
+  }
   const { data: subs } = await admin
     .from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", userIds);
   if (!subs?.length) return;
+  let ok = 0;
 
-  const payload = JSON.stringify({ title, body, url, icon: "/pwa-192x192.png" });
+  // O push é aberto pelo próprio portal onde o aparelho foi ativado, então vai só
+  // o caminho: assim o link fica no mesmo endereço (produção, preview ou outro domínio).
+  let path = url;
+  try {
+    const u = new URL(url);
+    path = `${u.pathname}${u.search}${u.hash}`;
+  } catch { /* já é um caminho */ }
+  const payload = JSON.stringify({ title, body, url: path, icon: "/pwa-192x192.png" });
+  let privRaw: string;
+  try {
+    privRaw = await getRawPrivateKey();
+  } catch (err: any) {
+    // Só o formato, nunca o valor.
+    const v = vapidPriv.trim();
+    const shape = v.startsWith("{") ? "JSON" : v.startsWith("-----") ? "PEM" : /^[A-Za-z0-9_\-+/=]+$/.test(v) ? "base64" : "outro";
+    console.error(`[sendPush] VAPID_PRIVATE_KEY em formato inválido (${shape}, ${v.length} caracteres; esperado: 32 bytes em base64url ou PKCS#8):`, err?.message);
+    return;
+  }
 
   for (const sub of subs) {
     try {
@@ -43,18 +68,21 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
         p256dh: sub.p256dh,
         auth: sub.auth,
         vapidPublicKey: vapidPub,
-        vapidPrivateKeyRaw: await getRawPrivateKey(),
+        vapidPrivateKeyRaw: privRaw,
         vapidSubject: vapidEmail,
         payload,
       });
+      await admin.from("push_subscriptions").update({ last_used_at: new Date().toISOString() }).eq("endpoint", sub.endpoint);
+      ok++;
     } catch (err: any) {
       console.error("[sendPush] erro:", err?.message);
-      // Remove subscricoes expiradas (HTTP 410)
-      if (err?.message?.includes("410")) {
+      // Remove assinaturas que não existem mais (HTTP 404/410)
+      if (err instanceof PushGoneError) {
         await admin.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
       }
     }
   }
+  console.log(`[sendPush] ${ok}/${subs.length} aparelhos`);
 }
 
 // Assunto sem acento, sem nenhuma codificação MIME. Depois de várias
@@ -262,14 +290,14 @@ async function remindQuizzes(admin: ReturnType<typeof createClient>, conn: ConnH
           Voc\u00ea ainda n\u00e3o respondeu — acesse o portal antes que o prazo encerre.
         </p>
         <div style="text-align:center;margin:24px 0;">
-          <a href="https://formacaoteologica.brasachurch.com/dashboard/questionarios"
+          <a href="${SITE_URL}/dashboard/questionarios"
              style="background:#1a2e52;color:#fff;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
             Responder agora
           </a>
         </div>`;
       try {
         await sendEmail(conn, profile.email, "Lembrete: question\u00e1rio fecha hoje", emailWrap(body));
-        await sendPush(admin, [profile.id], "Questionário fecha hoje!", `${quiz.title} — encerra às ${deadline}`, "https://formacaoteologica.brasachurch.com/dashboard/questionarios");
+        await sendPush(admin, [profile.id], "Questionário fecha hoje!", `${quiz.title} — encerra às ${deadline}`, `${SITE_URL}/dashboard/questionarios?quiz=${quiz.id}`);
         sent++;
         emailsSent.push(profile.email);
       } catch (err: any) {
@@ -342,14 +370,14 @@ async function remindReading(admin: ReturnType<typeof createClient>, conn: ConnH
           Voc\u00ea ainda n\u00e3o confirmou — acesse o portal e marque como lida.
         </p>
         <div style="text-align:center;margin:24px 0;">
-          <a href="https://formacaoteologica.brasachurch.com/dashboard/leitura"
+          <a href="${SITE_URL}/dashboard/leitura"
              style="background:#1a2e52;color:#fff;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
             Confirmar leitura
           </a>
         </div>`;
       try {
         await sendEmail(conn, profile.email, "Lembrete: confirme sua leitura de hoje", emailWrap(body));
-        await sendPush(admin, [profile.id], "Confirme sua leitura!", lesson.required_reading, "https://formacaoteologica.brasachurch.com/dashboard/leitura");
+        await sendPush(admin, [profile.id], "Confirme sua leitura!", lesson.required_reading, `${SITE_URL}/dashboard/leitura?leitura=${lesson.id}`);
         sent++;
         emailsSent.push(profile.email);
       } catch (err: any) {
@@ -428,14 +456,14 @@ async function remindAttendance(admin: ReturnType<typeof createClient>, conn: Co
           <strong>${lesson.title}</strong>. Ainda h\u00e1 tempo — acesse o portal agora.
         </p>
         <div style="text-align:center;margin:24px 0;">
-          <a href="https://formacaoteologica.brasachurch.com/dashboard/presenca"
+          <a href="${SITE_URL}/dashboard"
              style="background:#1a2e52;color:#fff;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
             Registrar presen\u00e7a
           </a>
         </div>`;
       try {
         await sendEmail(conn, profile.email, "Lembrete: registre sua presenca", emailWrap(body));
-        await sendPush(admin, [profile.id], "Registre sua presen\u00e7a!", lesson.title, "https://formacaoteologica.brasachurch.com/dashboard/presenca");
+        await sendPush(admin, [profile.id], "Registre sua presen\u00e7a!", lesson.title, `${SITE_URL}/dashboard`);
         sent++;
         emailsSent.push(profile.email);
       } catch (err: any) {
@@ -450,47 +478,43 @@ async function remindAttendance(admin: ReturnType<typeof createClient>, conn: Co
 async function remindTCC(admin: ReturnType<typeof createClient>, conn: ConnHolder) {
   const now = new Date();
 
-  const { data: settings } = await admin
-    .from("tcc_settings").select("deadline").limit(1).maybeSingle();
+  // Cada turma tem o seu prazo (Lote G). Só avisa entre 3h45 e 4h15 do prazo de cada turma ativa.
+  const { data: settingsRows } = await admin
+    .from("tcc_settings").select("cohort_id, deadline, cohorts!inner(is_active)").eq("cohorts.is_active", true);
 
-  const deadlineStr = (settings as any)?.deadline;
-  if (!deadlineStr) return { sent: 0 };
+  const dueCohorts = ((settingsRows || []) as any[]).filter((r) => {
+    if (!r.deadline) return false;
+    const diffHours = (new Date(r.deadline).getTime() - now.getTime()) / (1000 * 60 * 60);
+    return diffHours >= 3.75 && diffHours <= 4.25;
+  });
+  if (!dueCohorts.length) return { sent: 0 };
+  const deadlineOf = new Map<string, Date>(dueCohorts.map((r) => [r.cohort_id, new Date(r.deadline)]));
+  const cohortIds = [...deadlineOf.keys()];
 
-  const deadline = new Date(deadlineStr);
-  const diffHours = (deadline.getTime() - now.getTime()) / (1000 * 60 * 60);
-
-  // Só avisa quando estiver entre 3h45 e 4h15 do prazo
-  if (diffHours < 3.75 || diffHours > 4.25) return { sent: 0 };
-
-  // Alunos ativos sem TCC enviado
-  const { data: cohortStudents } = await admin
-    .from("cohort_students")
-    .select("user_id, cohort_id, cohorts!inner(is_active)")
-    .eq("cohorts.is_active", true);
-
-  if (!cohortStudents?.length) return { sent: 0 };
-
-  const { data: submissions } = await admin
-    .from("tcc_submissions").select("user_id");
-
-  const submittedIds = new Set((submissions || []).map((s: any) => s.user_id));
-  const pendingStudentIds = (cohortStudents || [])
-    .filter((cs: any) => !submittedIds.has(cs.user_id))
-    .map((cs: any) => cs.user_id);
+  // Alunos dessas turmas sem TCC enviado na própria turma
+  const [{ data: cohortStudents }, { data: submissions }] = await Promise.all([
+    admin.from("cohort_students").select("user_id, cohort_id").in("cohort_id", cohortIds),
+    admin.from("tcc_submissions").select("user_id, cohort_id").in("cohort_id", cohortIds),
+  ]);
+  const submitted = new Set((submissions || []).map((s: any) => `${s.cohort_id}:${s.user_id}`));
+  const deadlineByStudent = new Map<string, Date>();
+  (cohortStudents || []).forEach((cs: any) => {
+    if (!submitted.has(`${cs.cohort_id}:${cs.user_id}`)) deadlineByStudent.set(cs.user_id, deadlineOf.get(cs.cohort_id)!);
+  });
+  const pendingStudentIds = [...deadlineByStudent.keys()];
 
   if (!pendingStudentIds.length) return { sent: 0 };
 
   const { data: profiles } = await admin
     .from("profiles").select("id, full_name, email").in("id", pendingStudentIds);
 
-  const deadlineFmt = deadline.toLocaleString("pt-BR", {
-    day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
-  });
-
   let sent = 0;
   const emailsSent: string[] = [];
   for (const profile of (profiles || [])) {
     if (!profile.email) continue;
+    const deadlineFmt = deadlineByStudent.get(profile.id)!.toLocaleString("pt-BR", {
+      day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
+    });
     const body = `
       <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 16px;">
         Ol\u00e1, <strong style="color:#1a2e52;">${profile.full_name || "aluno(a)"}</strong>!
@@ -500,14 +524,14 @@ async function remindTCC(admin: ReturnType<typeof createClient>, conn: ConnHolde
         (${deadlineFmt}). Voc\u00ea ainda n\u00e3o enviou seu trabalho — acesse o portal agora.
       </p>
       <div style="text-align:center;margin:24px 0;">
-        <a href="https://formacaoteologica.brasachurch.com/dashboard/tcc"
+        <a href="${SITE_URL}/dashboard/tcc"
            style="background:#1a2e52;color:#fff;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
           Enviar TCC
         </a>
       </div>`;
     try {
       await sendEmail(conn, profile.email, "Lembrete: prazo do TCC em 4 horas!", emailWrap(body));
-      await sendPush(admin, [profile.id], "TCC: prazo em 4 horas!", `Encerra ${deadlineFmt}`, "https://formacaoteologica.brasachurch.com/dashboard/tcc");
+      await sendPush(admin, [profile.id], "TCC: prazo em 4 horas!", `Encerra ${deadlineFmt}`, `${SITE_URL}/dashboard/tcc`);
       sent++;
       emailsSent.push(profile.email);
     } catch (err: any) {
@@ -517,66 +541,234 @@ async function remindTCC(admin: ReturnType<typeof createClient>, conn: ConnHolde
   return { sent, emails: emailsSent };
 }
 
-// ── Handler principal ─────────────────────────────────────────────
+// ── Avisos ────────────────────────────────────────────────────────
+// Destinatários de um aviso: alunos da turma do aviso; aviso sem turma = todos
+// os alunos de turmas ativas (comportamento de antes).
+async function studentsForAnnouncement(admin: ReturnType<typeof createClient>, cohortId: string | null): Promise<string[]> {
+  if (cohortId) {
+    const { data } = await admin.from("cohort_students").select("user_id").eq("cohort_id", cohortId);
+    return [...new Set((data || []).map((r: any) => r.user_id))];
+  }
+  const { data } = await admin
+    .from("cohort_students")
+    .select("user_id, cohorts!inner(is_active)")
+    .eq("cohorts.is_active", true);
+  return [...new Set(((data || []) as any[]).map((cs: any) => cs.user_id))];
+}
+
 // Push para avisos agendados que acabaram de ativar
 async function remindScheduledAnnouncements(admin: ReturnType<typeof createClient>) {
-  const now = new Date().toISOString();
   // Aguarda 15s apos o horario agendado para garantir que o aviso ja esta visivel no app
   const fifteenSecAgo = new Date(Date.now() - 15 * 1000).toISOString();
   const { data: announcements } = await admin
     .from("announcements")
-    .select("id, title")
+    .select("id, title, cohort_id")
     .lte("scheduled_at", fifteenSecAgo)
     .eq("push_sent", false);
 
   if (!announcements?.length) return { sent: 0 };
 
-  // Busca alunos ativos
-  const { data: cohortStudents } = await admin
-    .from("cohort_students")
-    .select("user_id, cohorts!inner(is_active)")
-    .eq("cohorts.is_active", true);
-
-  const studentIds = [...new Set(((cohortStudents || []) as any[]).map((cs: any) => cs.user_id))];
   let sent = 0;
-
-  for (const ann of announcements) {
-    await sendPush(
-      admin, studentIds,
-      "Novo aviso publicado",
-      ann.title,
-      "https://formacaoteologica.brasachurch.com/dashboard/avisos"
-    );
-    // Marca como enviado
+  for (const ann of announcements as any[]) {
+    const studentIds = await studentsForAnnouncement(admin, ann.cohort_id);
+    if (studentIds.length) await sendPush(admin, studentIds, "Novo aviso publicado", ann.title, `${SITE_URL}/dashboard`);
     await admin.from("announcements").update({ push_sent: true } as any).eq("id", ann.id);
     sent++;
   }
   return { sent };
 }
 
-// Push para novo aviso
-async function notifyAnnouncement(admin: ReturnType<typeof createClient>, announcementId: string, title: string) {
-  // Busca alunos ativos
-  const { data: cohortStudents } = await admin
-    .from("cohort_students")
-    .select("user_id, cohorts!inner(is_active)")
-    .eq("cohorts.is_active", true);
+// Push de aviso publicado agora (chamado pela gestão). Título e turma vêm do
+// banco, nunca do corpo da chamada.
+async function notifyAnnouncement(admin: ReturnType<typeof createClient>, announcementId: string) {
+  if (!announcementId) return { sent: 0, error: "announcement_id obrigatório" };
+  const { data: ann } = await admin
+    .from("announcements").select("id, title, cohort_id, scheduled_at").eq("id", announcementId).maybeSingle();
+  if (!ann) return { sent: 0, error: "aviso não encontrado" };
+  if (new Date((ann as any).scheduled_at).getTime() > Date.now()) return { sent: 0, error: "aviso ainda agendado" };
 
-  if (!cohortStudents?.length) return { sent: 0 };
-  const studentIds = [...new Set((cohortStudents as any[]).map((cs: any) => cs.user_id))];
-
-  await sendPush(
-    admin,
-    studentIds,
-    "Novo aviso publicado",
-    title || "Um novo aviso foi publicado no portal.",
-    "https://formacaoteologica.brasachurch.com/dashboard/avisos"
-  );
+  const studentIds = await studentsForAnnouncement(admin, (ann as any).cohort_id);
+  if (studentIds.length) await sendPush(admin, studentIds, "Novo aviso publicado", (ann as any).title, `${SITE_URL}/dashboard`);
+  await admin.from("announcements").update({ push_sent: true } as any).eq("id", (ann as any).id);
   return { sent: studentIds.length };
 }
 
+// ── Questionário liberado (a cada 15 min, só push) ────────────────
+async function notifyQuizOpen(admin: ReturnType<typeof createClient>) {
+  const nowIso = new Date().toISOString();
+  const { data: quizzes } = await admin
+    .from("quizzes")
+    .select("id, title, available_from, available_until, lesson_id")
+    .is("open_notified_at", null)
+    .lte("available_from", nowIso);
+  if (!quizzes?.length) return { sent: 0 };
+
+  const lessonIds = [...new Set(quizzes.filter((q: any) => q.lesson_id).map((q: any) => q.lesson_id))];
+  const { data: lessonsData } = lessonIds.length
+    ? await admin.from("lessons").select("id, scheduled_date").in("id", lessonIds)
+    : { data: [] as any[] };
+  const lessonDateMap: Record<string, string> = {};
+  (lessonsData || []).forEach((l: any) => { lessonDateMap[l.id] = l.scheduled_date; });
+  const { studentsForDate } = await buildCohortIndex(admin);
+
+  let sent = 0;
+  for (const quiz of quizzes as any[]) {
+    // Marca primeiro: se o envio falhar no meio, ninguém recebe o mesmo aviso duas vezes.
+    await admin.from("quizzes").update({ open_notified_at: nowIso } as any).eq("id", quiz.id);
+    // Questionário que já fechou não gera aviso de "liberado".
+    if (quiz.available_until && new Date(quiz.available_until).getTime() <= Date.now()) continue;
+
+    const students = [...studentsForDate(quiz.lesson_id ? lessonDateMap[quiz.lesson_id] : null)];
+    if (!students.length) continue;
+    const until = quiz.available_until
+      ? new Date(quiz.available_until).toLocaleString("pt-BR", {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
+        })
+      : null;
+    await sendPush(
+      admin, students,
+      `Questionário liberado: ${quiz.title}`,
+      until ? `Responda até ${until}` : "Já pode responder no portal",
+      `${SITE_URL}/dashboard/questionarios?quiz=${quiz.id}`,
+    );
+    sent += students.length;
+  }
+  return { sent };
+}
+
+// ── Lembrete manual da gestão ("Lembrar quem falta") ──────────────
+// A tela da gestão escolhe os alunos; o texto é montado aqui a partir do
+// assunto e do item (nada de texto livre vindo da tela). Só vai para alunos.
+const NUDGES: Record<string, { table: string | null; title: (name: string) => string; push: string; path: (id: string) => string }> = {
+  quiz:         { table: "quizzes",       title: (n) => `Questionário pendente: ${n}`, push: "Ainda dá tempo de responder.", path: (id) => `/dashboard/questionarios?quiz=${id}` },
+  reading:      { table: "lessons",       title: (n) => `Leitura pendente: ${n}`,      push: "Confirme a leitura no portal.", path: (id) => `/dashboard/leitura?leitura=${id}` },
+  tcc:          { table: null,            title: () => "TCC pendente",                  push: "Você ainda não enviou o seu TCC.", path: () => `/dashboard/tcc` },
+  evaluation:   { table: null,            title: () => "Avaliação do curso pendente",   push: "Conte como foi a sua formação.", path: () => `/dashboard` },
+  announcement: { table: "announcements", title: (n) => `Aviso: ${n}`,                  push: "Você ainda não abriu este aviso.", path: () => `/dashboard` },
+  // Avaliação do TCC: o título sai do status gravado no banco, e só o dono do envio recebe.
+  // Aviso a quem pediu na tela de turma encerrada: só vai para quem está na lista e ainda não foi avisado.
+  next_cohort:  { table: null,            title: () => "Inscrições abertas para a próxima turma", push: "Fale com a coordenação da Formação Teológica para garantir a sua vaga.", path: () => `/dashboard` },
+  tcc_review:   { table: "tcc_submissions", title: (st) => TCC_REVIEW_TITLE[st] || "Seu TCC foi avaliado", push: "Veja o comentário da gestão no portal.", path: () => `/dashboard/tcc` },
+};
+const TCC_REVIEW_TITLE: Record<string, string> = {
+  approved: "Seu TCC foi aprovado",
+  changes_requested: "Seu TCC precisa de ajustes",
+  rejected: "Seu TCC foi avaliado",
+};
+
+async function nudge(admin: ReturnType<typeof createClient>, conn: ConnHolder, subject: string, refId: string | null, userIds: string[]) {
+  const cfg = NUDGES[subject];
+  if (!cfg) return { sent: 0, error: "assunto inválido" };
+  if (!Array.isArray(userIds) || !userIds.length) return { sent: 0, error: "user_ids vazio" };
+  if (userIds.length > 500) return { sent: 0, error: "lista grande demais" };
+
+  let itemName = "";
+  if (cfg.table) {
+    if (!refId) return { sent: 0, error: "ref_id obrigatório" };
+    const col = cfg.table === "lessons" ? "required_reading, title" : cfg.table === "tcc_submissions" ? "status, user_id" : "title";
+    const { data: item } = await admin.from(cfg.table).select(col).eq("id", refId).maybeSingle();
+    if (!item) return { sent: 0, error: "item não encontrado" };
+    if (cfg.table === "tcc_submissions") {
+      if (!["approved", "changes_requested", "rejected"].includes((item as any).status)) return { sent: 0, error: "TCC ainda não avaliado" };
+      userIds = [(item as any).user_id];
+      itemName = (item as any).status;
+    } else {
+      itemName = (item as any).required_reading || (item as any).title;
+    }
+  }
+
+  if (subject === "next_cohort") {
+    const { data: wanted } = await admin.from("next_cohort_interest").select("user_id").in("user_id", userIds).is("notified_at", null);
+    userIds = (wanted || []).map((w: any) => w.user_id);
+    if (!userIds.length) return { sent: 0 };
+  }
+
+  // Só alunos (nunca professor/admin), mesmo que a lista venha errada.
+  const { data: profiles } = await admin
+    .from("profiles").select("id, full_name, email").in("id", userIds).eq("role", "aluno");
+
+  const title = cfg.title(itemName);
+  const url = `${SITE_URL}${cfg.path(refId ?? "")}`;
+  let sent = 0;
+  const emailsSent: string[] = [];
+  const sentIds: string[] = [];
+  for (const profile of (profiles || []) as any[]) {
+    const body = `
+      <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 16px;">
+        Olá, <strong style="color:#1a2e52;">${profile.full_name || "aluno(a)"}</strong>!
+      </p>
+      <p style="color:#4a5568;font-size:15px;line-height:1.7;margin:0 0 16px;">${title}. ${cfg.push}</p>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="${url}" style="background:#1a2e52;color:#fff;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;">
+          Abrir o portal
+        </a>
+      </div>`;
+    try {
+      if (profile.email) {
+        await sendEmail(conn, profile.email, subject === "next_cohort" ? title : `Lembrete: ${title}`, emailWrap(body));
+        emailsSent.push(profile.email);
+      }
+      await sendPush(admin, [profile.id], title, cfg.push, url);
+      sent++;
+      sentIds.push(profile.id);
+    } catch (err: any) {
+      console.error("[nudge] falha ao enviar pra", profile.email, ":", err?.message);
+    }
+  }
+  if (subject === "next_cohort" && sent) {
+    await admin.from("next_cohort_interest").update({ notified_at: new Date().toISOString() })
+      .in("user_id", sentIds).is("notified_at", null);
+  }
+  return { sent, emails: emailsSent, label: title };
+}
+
+// ── Quem pode chamar ──────────────────────────────────────────────
+// "service": agendador do banco (pg_cron), com a chave de serviço.
+// "staff":   professor ou admin logado (telas da gestão).
+// Qualquer outro chamador (inclusive a chave pública do portal ou um aluno) é recusado.
+// Papel declarado no token. A assinatura já foi conferida pelo Supabase antes
+// de a função rodar (verify_jwt = true, que precisa continuar ligado aqui).
+function jwtRole(token: string): string | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return JSON.parse(json)?.role ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function authorize(req: Request): Promise<"service" | "staff" | null> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  // Comparar o texto da chave falhou no staging (a variável interna guarda outra
+  // forma da chave de serviço); o papel no token validado é o critério certo.
+  if (token === serviceKey || jwtRole(token) === "service_role") return "service";
+  const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: { user } } = await userClient.auth.getUser();
+  if (!user) return null;
+  const admin = createClient(supabaseUrl, serviceKey);
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  return profile && ((profile as any).role === "admin" || (profile as any).role === "professor") ? "staff" : null;
+}
+
+// Tipos que a gestão pode disparar; o resto é só do agendador.
+const STAFF_TYPES = new Set(["announcement", "nudge"]);
+
+// ── Handler principal ─────────────────────────────────────────────
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const caller = await authorize(req);
+  const body = await req.json().catch(() => ({ type: "all" }));
+  const { type, announcement_id: annId, force, test_email: testEmail, subject, ref_id: refId, user_ids: userIds } = body;
+  if (!caller || (caller === "staff" && !STAFF_TYPES.has(type))) {
+    return new Response(JSON.stringify({ error: "Não autorizado" }),
+      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
   // Uma conexão SMTP só, reaproveitada por todos os e-mails desse disparo --
   // antes, cada e-mail abria/fechava sua própria conexão, e com muitos
@@ -588,8 +780,6 @@ Deno.serve(async (req) => {
   const conn: ConnHolder = { client: newSmtpClient() };
 
   try {
-    const body = await req.json().catch(() => ({ type: "all" }));
-    const { type, title: annTitle, announcement_id: annId, force, test_email: testEmail } = body;
     const admin = createClient(supabaseUrl, serviceKey);
     const results: Record<string, any> = {};
 
@@ -600,11 +790,11 @@ Deno.serve(async (req) => {
       results.scheduledAnnouncements = await remindScheduledAnnouncements(admin);
     }
     if (type === "tcc"        || type === "all") results.tcc        = await remindTCC(admin, conn);
-    if (type === "announcement") {
-      results.announcement = await notifyAnnouncement(admin, annId || "", annTitle || "");
-    }
+    if (type === "quiz_open")    results.quizOpen     = await notifyQuizOpen(admin);
+    if (type === "announcement") results.announcement = await notifyAnnouncement(admin, annId || "");
+    if (type === "nudge")        results.nudge        = await nudge(admin, conn, subject, refId ?? null, userIds);
 
-    console.log("[send-reminders] type:", type, "results:", JSON.stringify(results));
+    console.log("[send-reminders] caller:", caller, "type:", type, "results:", JSON.stringify(results));
 
     // Notificação resumo pro admin -- só quando realmente saiu algum e-mail
     // (não a cada verificação vazia do cron rodando em vazio).
@@ -613,6 +803,7 @@ Deno.serve(async (req) => {
     if (results.reading?.emails?.length) groups.push({ label: "Leitura pendente", emails: results.reading.emails });
     if (results.attendance?.emails?.length) groups.push({ label: "Presença pendente", emails: results.attendance.emails });
     if (results.tcc?.emails?.length) groups.push({ label: "TCC — prazo próximo", emails: results.tcc.emails });
+    if (results.nudge?.emails?.length) groups.push({ label: `Lembrete da gestão — ${results.nudge.label}`, emails: results.nudge.emails });
 
     if (groups.length > 0) {
       const now = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });

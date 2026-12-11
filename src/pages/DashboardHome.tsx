@@ -1,686 +1,734 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { ArrowRight, CalendarDays, Check, HelpCircle, Loader2, Lock, MapPin } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
-import { isDateWithinCohortPeriod, getLocalToday } from "@/lib/cohortDateUtils";
-import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { HelpCircle, FileCheck, FileClock, FileX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useInbox } from "@/contexts/InboxContext";
+import { PageBody } from "@/components/layout/PageHeader";
+import ReadingDrawer from "@/components/painel/ReadingDrawer";
+import { useStudentPainel, type Lesson, type Metric, type PainelData, type TccState } from "@/hooks/useStudentPainel";
+import { presenceWindow, usePresenceCheckIn } from "@/hooks/usePresenceCheckIn";
+import { useReadingConfirm } from "@/hooks/useReadingConfirm";
+import { downloadIcs } from "@/lib/ics";
 import {
-  BookOpen,
-  MessageSquare,
-  CalendarDays,
-  ClipboardList,
-  UserCheck,
-  TrendingUp,
-  MapPin,
-  ArrowRight,
-  Star,
-  BookOpenCheck,
-} from "lucide-react";
-import { ChartTooltip } from "@/components/ui/chart";
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+  clock,
+  dateOnly,
+  ddmm,
+  greeting,
+  hm,
+  longDay,
+  monthTag,
+  relativeDays,
+  shortDay,
+  timeRange,
+  weekdayName,
+} from "@/lib/ptDates";
+import { cn } from "@/lib/utils";
 
-const COLORS = {
-  present: "hsl(142, 60%, 45%)",
-  absent: "hsl(0, 65%, 50%)",
-  available: "hsl(220, 45%, 50%)",
-  answered: "hsl(38, 55%, 55%)",
-};
+/* ── Peças de tipografia ──────────────────────────────────────────── */
 
-type ChartEntry = { name: string; value: number; qty: number };
+function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn("font-mono text-[11px] uppercase tracking-[0.1em] text-gold-ink", className)}>{children}</span>;
+}
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload;
-    return (
-      <div className="bg-background border border-border p-3 rounded-lg shadow-lg text-sm font-body">
-        <p className="font-bold mb-1 font-heading">{data.name}</p>
-        <p className="text-muted-foreground">
-          Quantidade: <span className="text-foreground font-medium">{data.qty}</span>
-        </p>
-        <p className="text-muted-foreground">
-          Proporção: <span className="text-foreground font-medium">{data.value}%</span>
-        </p>
-      </div>
-    );
-  }
-  return null;
-};
-
-function DonutChart({
-  data,
-  centerLabel,
-  centerValue,
-  colorFn,
-}: {
-  data: ChartEntry[];
-  centerLabel: string;
-  centerValue: string;
-  colorFn: (name: string) => string;
-}) {
+function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
-    <div className="flex flex-col items-center">
-      <div className="h-[220px] w-full" style={{ display: "grid" }}>
-        <ResponsiveContainer width="100%" height="100%" style={{ gridArea: "1 / 1" }}>
-          <PieChart>
-            <ChartTooltip content={<CustomTooltip />} />
-            <Pie
-              data={data}
-              cx="50%"
-              cy="50%"
-              innerRadius={60}
-              outerRadius={80}
-              paddingAngle={5}
-              dataKey="value"
-              stroke="none"
-            >
-              {data.map((entry, idx) => (
-                <Cell key={idx} fill={colorFn(entry.name)} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="flex flex-col items-center justify-center pointer-events-none" style={{ gridArea: "1 / 1" }}>
-          <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-bold">{centerLabel}</span>
-          <span className="text-3xl font-bold font-heading text-foreground leading-none">{centerValue}</span>
-        </div>
-      </div>
-      <div className="flex gap-6 mt-3">
-        {data.map((d) => (
-          <div key={d.name} className="flex items-center gap-2 text-sm font-body">
-            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: colorFn(d.name) }} />
-            <span className="text-muted-foreground">
-              {d.name}: <strong className="text-foreground">{d.value}%</strong>
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <h2 className="m-0 text-[19px] font-semibold tracking-[-0.01em] md:text-[21px]">{title}</h2>
     </div>
   );
 }
 
-export default function DashboardHome() {
-  const { profile, user } = useAuth();
-  const { selectedCohort, effectiveCutoffDate } = useCohort();
-  const navigate = useNavigate();
+const card = "rounded-xl border border-border bg-card";
+const btnPrimary =
+  "flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-[#172440] disabled:opacity-70";
+const doneChip =
+  "flex h-11 shrink-0 animate-in zoom-in-90 items-center justify-center gap-2 rounded-lg border border-border bg-[#FAF8F4] px-3.5 text-sm text-ink-2 duration-300";
 
-  const [stats, setStats] = useState({ modules: 0, announcements: 0, events: 0, quizzes: 0 });
-  const [aulaData, setAulaData] = useState<ChartEntry[]>([]);
-  const [aulaEspecialData, setAulaEspecialData] = useState<ChartEntry[]>([]);
-  const [aulaPerc, setAulaPerc] = useState(0);
-  const [aulaEspecialPerc, setAulaEspecialPerc] = useState(0);
-  const [aulaHasStarted, setAulaHasStarted] = useState(false);
-  const [aulaEspecialHasStarted, setAulaEspecialHasStarted] = useState(false);
-  const [quizData, setQuizData] = useState<ChartEntry[]>([]);
-  const [mainQuizPerc, setMainQuizPerc] = useState(0);
-  const [readingData, setReadingData] = useState<ChartEntry[]>([]);
-  const [mainReadingPerc, setMainReadingPerc] = useState(0);
-  const [pendingLesson, setPendingLesson] = useState<any>(null);
-  const [pendingQuizCount, setPendingQuizCount] = useState(0);
-  // Questionários cujo prazo terminou sem resposta (últimos 14 dias). Antes
-  // eles simplesmente sumiam das pendências quando o prazo vencia, e o aluno
-  // via "zero pendências" sem saber que tinha perdido um.
-  const [missedQuizzes, setMissedQuizzes] = useState<{ id: string; title: string; until: string }[]>([]);
-  const [pendingReading, setPendingReading] = useState<{ title: string; requiredReading: string } | null>(null);
-  const [tccStatus, setTccStatus] = useState<"none"|"pending"|"approved"|"rejected"|"hidden">("hidden");
-  const [isWithinTime, setIsWithinTime] = useState(true);
+/* ── Pendências ───────────────────────────────────────────────────── */
 
-  const cohortStart = selectedCohort?.start_date;
-  const cohortEnd = selectedCohort?.end_date;
-
-  useEffect(() => {
-    // isWithinTime será calculado por aula individualmente abaixo
-    setIsWithinTime(true); // sempre permitir — filtragem ocorre por aula
-
-    async function loadDashboardData() {
-      if (!user) return;
-      const today = getLocalToday();
-
-      // Fetch all raw data
-      const [mRes, aRes, eRes, qRes] = await Promise.all([
-        supabase.from("modules").select("id"),
-        supabase.from("announcements").select("id, scheduled_at, cohort_id"),
-        supabase.from("calendar_events").select("id, event_date"),
-        supabase.from("quizzes").select("id, title, available_from, available_until, counts_for_completion, lessons(scheduled_date)"),
-      ]);
-
-      const allEvents = eRes.data || [];
-      const allQuizzes = qRes.data || [];
-
-      // Filter events and quizzes by cohort full period
-      const filteredEvents =
-        cohortStart && cohortEnd
-          ? allEvents.filter((e) => e.event_date >= cohortStart && e.event_date <= cohortEnd)
-          : allEvents;
-      const nowIso = new Date().toISOString();
-      const filteredAnnouncements = (aRes.data || []).filter((a: any) => {
-        // Só conta avisos já publicados
-        if (a.scheduled_at > nowIso) return false;
-        // Filtra por turma: nulo = geral (todos veem), específico = só a turma
-        if (a.cohort_id && selectedCohort && a.cohort_id !== selectedCohort.id) return false;
-        if (a.cohort_id && !selectedCohort) return false;
-        // Filtra por período da turma
-        if (cohortStart && cohortEnd) {
-          const date = a.scheduled_at.split("T")[0];
-          return date >= cohortStart && date <= cohortEnd;
-        }
-        return true;
-      });
-      const filteredQuizzes =
-        cohortStart && cohortEnd
-          ? allQuizzes.filter((q: any) => {
-              // Prioriza a data da aula vinculada (igual QuizzesPage)
-              const lessonDate = q.lessons?.scheduled_date;
-              if (lessonDate) return lessonDate >= cohortStart && lessonDate <= cohortEnd;
-              // Fallback: available_from
-              const qDate = q.available_from ? q.available_from.split("T")[0] : null;
-              if (!qDate) return true;
-              return qDate >= cohortStart && qDate <= cohortEnd;
-            })
-          : allQuizzes;
-
-      setStats({
-        modules: mRes.data?.length || 0,
-        announcements: filteredAnnouncements.length || 0,
-        events: filteredEvents.length,
-        quizzes: filteredQuizzes.length,
-      });
-
-      // Today's lessons for attendance alert
-      const { data: todayLessons } = await supabase.from("lessons").select("*, start_time, end_time").eq("scheduled_date", today);
-      const { data: userRecords } = await supabase
-        .from("attendance_records")
-        .select("lesson_id")
-        .eq("user_id", user.id);
-
-      if (todayLessons && todayLessons.length > 0) {
-        const checkedInIds = new Set(userRecords?.map((r) => r.lesson_id));
-        const nowTime = new Date();
-        const nowStr = nowTime.toTimeString().slice(0,5); // "HH:MM"
-        const pending = todayLessons.find((l: any) => {
-          if (checkedInIds.has(l.id)) return false;
-          // Se a aula tem horário definido, só mostra dentro da janela (start - 15min até end + 30min)
-          if (l.start_time && l.end_time) {
-            const [sh, sm] = l.start_time.split(':').map(Number);
-            const [eh, em] = l.end_time.split(':').map(Number);
-            const startMins = sh * 60 + sm - 30;
-            const endMins = eh * 60 + em + 120;
-            const [ch, cm] = nowStr.split(':').map(Number);
-            const nowMins = ch * 60 + cm;
-            return nowMins >= startMins && nowMins <= endMins;
-          }
-          // Sem horário definido: mostra o dia todo
-          return true;
-        });
-        if (pending) setPendingLesson(pending);
-      }
-
-      // Attendance by type — filtered by cohort period
-      const { data: allLessons } = await supabase
-        .from("lessons")
-        .select("id, scheduled_date, event_type, mandatory_attendance");
-
-      if (allLessons && userRecords) {
-        const checkedInIds = new Set(userRecords.map((r) => r.lesson_id));
-
-        const calcForType = (type: string) => {
-          // Aulas obrigatórias desse tipo cujo dia já chegou (dentro do período da turma)
-          const relevant = allLessons.filter(
-            (l) =>
-              l.event_type === type &&
-              l.mandatory_attendance &&
-              isDateWithinCohortPeriod(l.scheduled_date, cohortStart, effectiveCutoffDate),
-          );
-          // Só mostra o gráfico a partir do dia da primeira aula desse tipo
-          const hasStarted = relevant.length > 0;
-
-          // Aula de hoje só "resolve" (conta pra presença ou falta) se o aluno já registrou —
-          // senão ela ainda não passou de verdade, fica de fora até amanhã
-          const resolved = relevant.filter((l) => l.scheduled_date !== today || checkedInIds.has(l.id));
-          const total = resolved.length;
-          const present = resolved.filter((l) => checkedInIds.has(l.id)).length;
-          const absent = total - present;
-
-          // Começa em 100%: sem nenhuma aula resolvida ainda (ex: no próprio dia da 1ª aula,
-          // antes de registrar), o aluno não está em falta de nada — só cai quando uma aula
-          // passa sem registro.
-          const pPerc = total > 0 ? Math.round((present / total) * 100) : 100;
-          const aPerc = 100 - pPerc;
-          return {
-            perc: pPerc,
-            hasStarted,
-            data: [
-              { name: "Presenças", value: pPerc, qty: present },
-              { name: "Faltas", value: aPerc, qty: absent },
-            ] as ChartEntry[],
-          };
-        };
-
-        const aula = calcForType("aula");
-        setAulaPerc(aula.perc);
-        setAulaData(aula.data);
-        setAulaHasStarted(aula.hasStarted);
-
-        const especial = calcForType("aula_especial");
-        setAulaEspecialPerc(especial.perc);
-        setAulaEspecialData(especial.data);
-        setAulaEspecialHasStarted(especial.hasStarted);
-      }
-
-      // Quizzes — filtered by cohort
-      const now = new Date().toISOString();
-      const { data: quizResponses } = await supabase.from("quiz_responses").select("quiz_id").eq("user_id", user.id);
-      const answeredIds = new Set((quizResponses || []).map((r) => r.quiz_id));
-      // Quizzes já abertos (available_from <= now ou sem data) e que contam
-      // pra conclusão -- usado só pra achar os "pendentes dentro do prazo"
-      // do banner de aviso, não pro percentual principal.
-      const openedQuizzes = filteredQuizzes.filter((q: any) =>
-        (!q.available_from || q.available_from <= now) && q.counts_for_completion !== false
-      );
-
-      // Denominador do percentual: só quizzes já VENCIDOS (available_until já
-      // passou) -- mesma regra da Leitura (Analises > Visão Geral). Um
-      // questionário ainda dentro do prazo não deve puxar o percentual pra
-      // baixo só porque ainda não foi respondido; sem available_until, ele
-      // nunca "vence" sozinho e não entra aqui.
-      const dueQuizzes = openedQuizzes.filter((q: any) => q.available_until && q.available_until < now);
-      const answered = dueQuizzes.filter((q: any) => answeredIds.has(q.id)).length;
-      const available = dueQuizzes.length - answered;
-
-      // Pending open quizzes (abertos, não respondidos, dentro do prazo)
-      const openUnanswered = openedQuizzes.filter((q: any) => {
-        if (answeredIds.has(q.id)) return false;
-        if (q.available_until && q.available_until < now) return false;
-        return true;
-      });
-      setPendingQuizCount(openUnanswered.length);
-      const missedSince = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-      setMissedQuizzes(
-        dueQuizzes
-          .filter((q: any) => !answeredIds.has(q.id) && q.available_until >= missedSince)
-          .sort((a: any, b: any) => (a.available_until < b.available_until ? 1 : -1))
-          .map((q: any) => ({
-            id: q.id,
-            title: String(q.title || "Questionário").replace(/^Questionário\s*[-–—:]\s*/i, ""),
-            until: q.available_until,
-          })),
-      );
-      const ansPerc = dueQuizzes.length > 0 ? Math.round((answered / dueQuizzes.length) * 100) : 100;
-      const availPerc = dueQuizzes.length > 0 ? 100 - ansPerc : 0;
-      setMainQuizPerc(ansPerc);
-      setQuizData([
-        { name: "Respondidos", value: ansPerc, qty: answered },
-        { name: "Disponíveis", value: availPerc, qty: available },
-      ]);
-
-      // Leituras obrigatórias — só aulas cujo prazo (início da própria aula)
-      // já passou entram no denominador. Uma leitura confirmada adiantada
-      // (pra aula que ainda não chegou) só entra na conta depois que a aula
-      // dela realmente ocorrer -- comportamento intencional, explicado no
-      // "?" do card.
-      const { data: readingLessonsRaw } = await supabase
-        .from("lessons")
-        .select("id, scheduled_date, start_time, required_reading")
-        .not("required_reading", "is", null);
-      const nowDate = new Date();
-      const readingLessons = (readingLessonsRaw || []).filter((l: any) => {
-        if (!l.scheduled_date) return false;
-        if (cohortStart && cohortEnd) {
-          if (l.scheduled_date < cohortStart || l.scheduled_date > cohortEnd) return false;
-        }
-        const dt = new Date(`${l.scheduled_date}T${l.start_time || "23:59"}`);
-        return dt <= nowDate;
-      });
-      const { data: readingConfs } = await supabase
-        .from("reading_confirmations")
-        .select("lesson_id")
-        .eq("user_id", user.id);
-      const confirmedReadingIds = new Set((readingConfs || []).map((r: any) => r.lesson_id));
-      const readingConfirmed = readingLessons.filter((l: any) => confirmedReadingIds.has(l.id)).length;
-      const readingPending = readingLessons.length - readingConfirmed;
-      const readingPerc = readingLessons.length > 0 ? Math.round((readingConfirmed / readingLessons.length) * 100) : 0;
-      const readingAvailPerc = readingLessons.length > 0 ? 100 - readingPerc : 0;
-      setMainReadingPerc(readingPerc);
-      setReadingData([
-        { name: "Confirmadas", value: readingPerc, qty: readingConfirmed },
-        { name: "Pendentes", value: readingAvailPerc, qty: readingPending },
-      ]);
-
-      // Próxima leitura ainda dentro do prazo (aula ainda não começou) e não
-      // confirmada -- pro banner de alerta, mesmo padrão do de presença/quiz.
-      const { data: allReadingLessonsRaw } = await supabase
-        .from("lessons")
-        .select("id, title, scheduled_date, start_time, required_reading")
-        .not("required_reading", "is", null)
-        .order("scheduled_date")
-        .order("start_time");
-      const upcomingReadingLessons = (allReadingLessonsRaw || []).filter((l: any) => {
-        if (!l.scheduled_date) return false;
-        if (cohortStart && cohortEnd) {
-          if (l.scheduled_date < cohortStart || l.scheduled_date > cohortEnd) return false;
-        }
-        const dt = new Date(`${l.scheduled_date}T${l.start_time || "23:59"}`);
-        return dt >= nowDate;
-      });
-      if (upcomingReadingLessons.length > 0) {
-        const next = upcomingReadingLessons[0];
-        if (!confirmedReadingIds.has(next.id)) {
-          setPendingReading({ title: next.title, requiredReading: next.required_reading });
-        }
-      }
-
-      // TCC: só para alunos, após abertura do período
-      if (profile?.role === "aluno" && selectedCohort) {
-        const { data: tccSettings } = await supabase
-          .from("tcc_settings").select("accept_from").limit(1).maybeSingle();
-        const acceptFrom = (tccSettings as any)?.accept_from;
-        const tccOpen = acceptFrom && new Date(acceptFrom) <= new Date();
-        if (tccOpen) {
-          const { data: tccSub } = await supabase
-            .from("tcc_submissions")
-            .select("status")
-            .eq("user_id", user!.id)
-            .eq("cohort_id", selectedCohort.id)
-            .maybeSingle();
-          const st = (tccSub as any)?.status;
-          setTccStatus(st === "approved" ? "approved" : st ? "pending" : "none");
-        } else {
-          setTccStatus("hidden");
-        }
-      }
-    }
-    loadDashboardData();
-  }, [user, selectedCohort, effectiveCutoffDate]);
-
-  const summaryCards = [
-    { label: "Módulos", value: stats.modules, icon: BookOpen },
-    { label: "Avisos", value: stats.announcements, icon: MessageSquare },
-    { label: "Eventos", value: stats.events, icon: CalendarDays },
-    { label: "Questionários", value: stats.quizzes, icon: ClipboardList },
-  ];
-
-  const attendanceColorFn = (name: string) => (name === "Presenças" ? COLORS.present : COLORS.absent);
-  const quizColorFn = (name: string) => (name === "Respondidos" ? COLORS.answered : COLORS.available);
-  const readingColorFn = (name: string) => (name === "Confirmadas" ? COLORS.answered : COLORS.available);
-
+function PendingRow({
+  n,
+  label,
+  live,
+  title,
+  meta,
+  done,
+  action,
+}: {
+  n: number;
+  label: ReactNode;
+  live?: boolean;
+  title: ReactNode;
+  meta: ReactNode;
+  done: boolean;
+  action: ReactNode;
+}) {
   return (
-    <div className="page-container pb-10">
-      {/* ALERTA DE PRESENÇA PENDENTE */}
-      {pendingLesson && profile?.role === "aluno" && (
-        <Card className="mb-8 border-accent/40 bg-accent/5 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-700">
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 py-5">
-            <div className="flex items-center gap-4 text-center sm:text-left">
-              <div className="bg-accent/20 p-3 rounded-full hidden sm:block">
-                <MapPin className="w-6 h-6 text-accent animate-bounce" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-foreground">Registro de Presença Aberto!</h3>
-                <p className="text-sm text-muted-foreground font-body">
-                  Não esqueça de registrar sua presença na aula:{" "}
-                  <span className="text-foreground font-medium">{pendingLesson.title}</span>.
-                </p>
-              </div>
-            </div>
-            <Button
-              className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-white font-body px-6 shadow-lg shadow-accent/20"
-              onClick={() => navigate("/dashboard/presenca")}
-            >
-              Registrar Agora <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ALERTA DE QUESTIONÁRIOS PENDENTES */}
-      {pendingQuizCount > 0 && profile?.role === "aluno" && (
-        <Card className="mb-8 border-primary/40 bg-primary/5 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-700">
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 py-5">
-            <div className="flex items-center gap-4 text-center sm:text-left">
-              <div className="bg-primary/20 p-3 rounded-full hidden sm:block">
-                <ClipboardList className="w-6 h-6 text-primary animate-pulse" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-foreground">
-                  {pendingQuizCount === 1
-                    ? "Você tem 1 questionário pendente!"
-                    : `Você tem ${pendingQuizCount} questionários pendentes!`}
-                </h3>
-                <p className="text-sm text-muted-foreground font-body">Responda antes que o prazo encerre.</p>
-              </div>
-            </div>
-            <Button className="w-full sm:w-auto font-body px-6" onClick={() => navigate("/dashboard/questionarios")}>
-              Responder Agora <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* AVISO DE QUESTIONÁRIO COM PRAZO ENCERRADO SEM RESPOSTA */}
-      {missedQuizzes.length > 0 && profile?.role === "aluno" && (
-        <Card className="mb-8 border-destructive/30 bg-destructive/5 overflow-hidden">
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 py-5">
-            <div className="flex items-center gap-4 text-center sm:text-left">
-              <div className="bg-destructive/10 p-3 rounded-full hidden sm:block">
-                <ClipboardList className="w-6 h-6 text-destructive" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-foreground">
-                  {missedQuizzes.length === 1
-                    ? "Um questionário fechou sem resposta sua"
-                    : `${missedQuizzes.length} questionários fecharam sem resposta sua`}
-                </h3>
-                <p className="text-sm text-muted-foreground font-body">
-                  {missedQuizzes.map((q, i) => (
-                    <span key={q.id}>
-                      {i > 0 && (i === missedQuizzes.length - 1 ? " e " : ", ")}
-                      <span className="text-foreground font-medium">{q.title}</span>
-                      {" "}(prazo: {new Date(q.until).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })})
-                    </span>
-                  ))}
-                  . Se você acha que respondeu, fale com a coordenação.
-                </p>
-              </div>
-            </div>
-            <Button variant="outline" className="w-full sm:w-auto font-body px-6" onClick={() => navigate("/dashboard/questionarios")}>
-              Ver questionários <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ALERTA DE LEITURA PENDENTE */}
-      {pendingReading && profile?.role === "aluno" && (
-        <Card className="mb-8 border-accent/40 bg-accent/5 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-700">
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 py-5">
-            <div className="flex items-center gap-4 text-center sm:text-left">
-              <div className="bg-accent/20 p-3 rounded-full hidden sm:block">
-                <BookOpenCheck className="w-6 h-6 text-accent animate-pulse" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-foreground">Você tem uma leitura pendente!</h3>
-                <p className="text-sm text-muted-foreground font-body">
-                  Confirme antes do início da aula: <span className="text-foreground font-medium">{pendingReading.title}</span>.
-                </p>
-              </div>
-            </div>
-            <Button
-              className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-white font-body px-6 shadow-lg shadow-accent/20"
-              onClick={() => navigate("/dashboard/leitura")}
-            >
-              Confirmar Agora <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* BOAS-VINDAS */}
-      <div className="mb-8">
-        <h1 className="section-title text-3xl font-heading">Bem-vindo, {profile?.full_name || "estudante"}</h1>
-        <p className="text-muted-foreground mt-1 font-body">Seu painel de estudos teológicos</p>
+    <div className="flex flex-col gap-4 border-t border-line-soft py-5 sm:flex-row sm:items-center sm:gap-5">
+      <div className="flex min-w-0 flex-grow gap-4 sm:gap-5">
+        <span className="w-6 shrink-0 pt-px font-mono text-[13px] text-gold-dark">{String(n).padStart(2, "0")}</span>
+        <div className="flex min-w-0 flex-grow flex-col gap-1">
+          <span
+            className={cn(
+              "flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em]",
+              live ? "text-gold-ink" : "text-muted-foreground",
+            )}
+          >
+            {live && <span className="h-[7px] w-[7px] animate-pulse rounded-full bg-gold" />}
+            {label}
+          </span>
+          <span className={cn("text-base font-semibold", done ? "text-ink-faint line-through decoration-1" : "text-foreground")}>
+            {title}
+          </span>
+          <span className="text-sm text-ink-4" aria-live="polite">
+            {meta}
+          </span>
+        </div>
       </div>
+      <div className="pl-10 sm:w-[200px] sm:pl-0 [&>*]:w-full">{action}</div>
+    </div>
+  );
+}
 
-      {/* CARDS DE RESUMO */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 font-body">
-        {summaryCards.map((c) => (
-          <Card key={c.label} className="card-academic">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{c.label}</CardTitle>
-              <c.icon className="w-4 h-4 text-accent" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-heading font-bold">{c.value}</div>
-            </CardContent>
-          </Card>
+function useMinuteTick() {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => set((x) => x + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+}
+
+function Pendencias({
+  data,
+  onRegister,
+  registering,
+  presenceAt,
+  onOpenReading,
+}: {
+  data: PainelData;
+  onRegister: () => void;
+  registering: boolean;
+  presenceAt: Date | null;
+  onOpenReading: () => void;
+}) {
+  useMinuteTick();
+  const navigate = useNavigate();
+  const now = new Date();
+  const rows: ReactNode[] = [];
+  let doneN = 0;
+  const lesson = data.todayLesson;
+
+  if (lesson) {
+    const w = presenceWindow(lesson);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const beforeOpen = !!w && nowMins < w.open;
+    const left = w ? w.close - nowMins : null;
+    if (data.presenceDone) doneN++;
+    rows.push(
+      <PendingRow
+        key="aula"
+        n={rows.length + 1}
+        live={!data.presenceDone}
+        label={`Aula de hoje${lesson.start_time ? ` · ${timeRange(lesson.start_time, lesson.end_time)}` : ""}`}
+        title={lesson.title}
+        done={false}
+        meta={
+          data.presenceDone
+            ? `Presença registrada${presenceAt ? ` às ${clock(presenceAt)}` : ""}`
+            : registering
+              ? "Registrando…"
+              : beforeOpen
+                ? `O registro abre às ${hm(`${String(Math.floor(w!.open / 60)).padStart(2, "0")}:${String(w!.open % 60).padStart(2, "0")}`)}`
+                : [lesson.professor_name, left != null ? `o registro fecha em ${Math.floor(left / 60)}h${String(left % 60).padStart(2, "0")}` : "registro aberto o dia todo"]
+                    .filter(Boolean)
+                    .join(" · ")
+        }
+        action={
+          data.presenceDone ? (
+            <span className={doneChip}>
+              <Check className="h-4 w-4 text-primary" strokeWidth={2.4} />
+              Registrada
+            </span>
+          ) : registering ? (
+            <span className="flex h-11 items-center justify-center gap-2.5 rounded-lg bg-secondary text-sm text-[#3A4458]">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Verificando…
+            </span>
+          ) : (
+            <button type="button" className={btnPrimary} onClick={onRegister} disabled={beforeOpen}>
+              <MapPin className="h-4 w-4" />
+              Registrar presença
+            </button>
+          )
+        }
+      />,
+    );
+  }
+
+  const rl = data.readingLesson;
+  if (rl) {
+    if (data.readingConfirmed) doneN++;
+    const d = dateOnly(rl.scheduled_date!);
+    rows.push(
+      <PendingRow
+        key="leitura"
+        n={rows.length + 1}
+        label="Leitura obrigatória"
+        title={`Confirme a leitura antes da aula de ${ddmm(d)}`}
+        done={data.readingConfirmed}
+        meta={data.readingConfirmed ? "Confirmada · conta no percentual depois da aula" : rl.required_reading}
+        action={
+          data.readingConfirmed ? (
+            <span className={doneChip}>
+              <Check className="h-4 w-4 text-primary" strokeWidth={2.4} />
+              Confirmada
+            </span>
+          ) : (
+            <button type="button" className={btnPrimary} onClick={onOpenReading}>
+              Confirmar leitura
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )
+        }
+      />,
+    );
+  }
+
+  const q = data.openQuizzes;
+  if (q.length === 0) doneN++;
+  const nextUntil = q.find((x) => x.until)?.until;
+  rows.push(
+    <PendingRow
+      key="quiz"
+      n={rows.length + 1}
+      label="Questionários"
+      title={q.length === 0 ? "Questionários em dia" : q.length === 1 ? "1 questionário aguardando resposta" : `${q.length} questionários aguardando resposta`}
+      done={q.length === 0}
+      meta={
+        q.length === 0
+          ? "Nenhum questionário aberto sem resposta"
+          : nextUntil
+            ? `${q.length === 1 ? "O prazo" : "O próximo prazo"} encerra em ${ddmm(new Date(nextUntil))}, às ${clock(new Date(nextUntil))}`
+            : q[0].title
+      }
+      action={
+        q.length === 0 ? (
+          <span className={doneChip}>
+            <Check className="h-4 w-4 text-primary" strokeWidth={2.4} />
+            Em dia
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() => navigate(q.length === 1 ? `/dashboard/questionarios?quiz=${q[0].id}` : "/dashboard/questionarios")}
+          >
+            Responder
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )
+      }
+    />,
+  );
+
+  const total = rows.length;
+  return (
+    <div className={cn(card, "px-5 pb-1 pt-6 sm:px-8 sm:pb-3 sm:pt-7")}>
+      <div className="flex items-end justify-between pb-4 sm:pb-5">
+        <SectionTitle eyebrow="Agora" title="Pendências" />
+        <span className="font-mono text-xs text-muted-foreground">
+          {doneN} de {total} {doneN === 1 ? "concluída" : "concluídas"}
+        </span>
+      </div>
+      {rows}
+      {data.missedQuizzes.length > 0 && (
+        <div className="mb-4 flex flex-col gap-1 rounded-lg bg-destructive-soft px-4 py-3 text-[13.5px] leading-normal text-destructive sm:mb-3">
+          <span className="font-semibold">
+            {data.missedQuizzes.length === 1
+              ? "Um questionário fechou sem resposta sua"
+              : `${data.missedQuizzes.length} questionários fecharam sem resposta sua`}
+          </span>
+          <span>
+            {data.missedQuizzes.map((m) => `${m.title} (prazo ${ddmm(new Date(m.until))})`).join(", ")}. Se você acha que respondeu,
+            fale com a coordenação.
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Próxima aula ─────────────────────────────────────────────────── */
+
+function NextLessonCard({ lesson, moduleN }: { lesson: Lesson | null; moduleN: number | null }) {
+  if (!lesson) {
+    return (
+      <article className="flex flex-col gap-4 rounded-xl bg-primary px-6 py-7 text-[#E9E4D8] sm:px-8">
+        <Eyebrow className="text-gold-light">Próxima aula</Eyebrow>
+        <p className="m-0 text-[15px] leading-relaxed text-[#B9C0CE]">
+          Não há outras aulas marcadas no período da turma. Quando a coordenação publicar novas datas, elas aparecem aqui.
+        </p>
+      </article>
+    );
+  }
+  const d = dateOnly(lesson.scheduled_date!);
+  // Numeração igual à do Percurso (posição entre os módulos da turma), não o order_index do banco.
+  const moduleLabel = [moduleN ? `Módulo ${moduleN}` : null, lesson.modules?.title]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <article className="flex flex-col gap-5 rounded-xl bg-primary px-6 py-7 text-[#E9E4D8] sm:px-8">
+      <div className="flex items-center justify-between">
+        <Eyebrow className="text-gold-light">{lesson.event_type === "aula_especial" ? "Próxima aula · especial" : "Próxima aula"}</Eyebrow>
+        <span className="font-mono text-[11px] text-[#9FA8BC]">{relativeDays(d)}</span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[32px] font-light leading-none tracking-[-0.025em] text-white sm:text-[38px]">{shortDay(d)}</span>
+        {lesson.start_time && <span className="font-mono text-sm text-[#C9CFDA]">{timeRange(lesson.start_time, lesson.end_time)}</span>}
+      </div>
+      <div className="h-px bg-[#33456D]" />
+      <div className="flex flex-col gap-1.5">
+        {moduleLabel && (
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#9FA8BC]">{moduleLabel}</span>
+        )}
+        <span className="text-xl font-semibold tracking-[-0.01em] text-white">{lesson.title}</span>
+        {lesson.professor_name && <span className="text-sm text-[#B9C0CE]">{lesson.professor_name}</span>}
+      </div>
+      {lesson.required_reading && (
+        <div className="flex flex-col gap-1 rounded-lg bg-[#192A4A] px-4 py-3.5">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-gold-light">Leitura obrigatória</span>
+          <span className="text-sm text-[#E9E4D8]">{lesson.required_reading}</span>
+        </div>
+      )}
+      <div className="mt-auto flex gap-2.5">
+        <Link
+          to={`/dashboard/aulas?aula=${lesson.id}`}
+          className="flex h-11 flex-grow items-center justify-center gap-2 rounded-lg bg-gold text-sm font-semibold text-accent-foreground transition-colors hover:bg-[#D6AA5A]"
+        >
+          Abrir aula
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            downloadIcs({
+              uid: `lesson:${lesson.id}`,
+              title: lesson.title,
+              date: lesson.scheduled_date!,
+              start: lesson.start_time,
+              end: lesson.end_time,
+              description: lesson.required_reading ? `Leitura obrigatória: ${lesson.required_reading}` : null,
+            });
+            toast("Arquivo de agenda baixado", { description: "Abra o arquivo para adicionar a aula ao seu calendário, com lembrete 2 h antes." });
+          }}
+          className="flex h-11 items-center gap-2 rounded-lg border border-[#3C4F78] px-4 text-sm text-[#E9E4D8] transition-colors hover:bg-[#25365E]"
+        >
+          <CalendarDays className="h-4 w-4" />
+          <span className="hidden sm:inline">Minha agenda</span>
+          <span className="sm:hidden">Agenda</span>
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/* ── Desempenho ───────────────────────────────────────────────────── */
+
+function MetricCell({ m, open, onToggle }: { m: Metric; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 bg-card px-5 pb-6 pt-5 md:gap-4 md:px-7 md:pb-7 md:pt-6">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13.5px] font-semibold text-ink-2 md:text-sm">{m.label}</span>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label="Como este número é calculado"
+          className="-my-1.5 -mr-2 flex h-8 w-8 items-center justify-center rounded-full text-[#7A8292] transition-colors hover:bg-secondary"
+        >
+          <HelpCircle className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+      <div className="flex items-baseline gap-0.5">
+        <span className="text-[38px] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[46px]">
+          {m.perc == null ? "—" : m.perc}
+        </span>
+        {m.perc != null && <span className="text-lg font-medium text-muted-foreground md:text-xl">%</span>}
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-[3px] bg-[#ECE9E1]">
+        <div
+          className={cn("h-1.5 rounded-[3px] transition-[width] duration-700", m.tone === "navy" ? "bg-primary" : "bg-gold")}
+          style={{ width: `${m.perc ?? 0}%` }}
+        />
+      </div>
+      <span className="font-mono text-xs text-ink-4">{m.qty}</span>
+      {open && <p className="m-0 rounded-lg bg-background px-3.5 py-3 text-[13px] leading-normal text-[#3A4458]">{m.help}</p>}
+    </div>
+  );
+}
+
+function Desempenho({ metrics }: { metrics: Metric[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section className="flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <SectionTitle eyebrow="Desempenho no período" title="Como você está indo" />
+        <span className="text-[13px] text-muted-foreground">Contam só aulas e prazos que já passaram</span>
+      </div>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
+        {metrics.map((m) => (
+          <MetricCell key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} />
         ))}
       </div>
+    </section>
+  );
+}
 
-      {/* GRÁFICOS */}
-      {profile?.role === "aluno" && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-4 gap-6">
-          <Card className="card-academic">
-            <CardHeader className="flex flex-row items-center gap-2">
-              <UserCheck className="w-5 h-5 text-accent" />
-              <CardTitle className="font-heading text-lg">Presença — Aula</CardTitle>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button type="button" className="ml-auto">
-                    <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="max-w-xs text-xs p-3">
-                    Percentual de aulas obrigatórias em que você registrou presença, em relação ao total de aulas já realizadas no período.
-                </PopoverContent>
-              </Popover>
-            </CardHeader>
-            <CardContent>
-              {!aulaHasStarted ? (
-                <p className="text-center py-10 text-muted-foreground font-body">Sem dados de aulas regulares.</p>
-              ) : (
-                <DonutChart
-                  data={aulaData}
-                  centerLabel="Aula"
-                  centerValue={`${aulaPerc}%`}
-                  colorFn={attendanceColorFn}
-                />
-              )}
-            </CardContent>
-          </Card>
+/* ── Percurso ─────────────────────────────────────────────────────── */
 
-          <Card className="card-academic">
-            <CardHeader className="flex flex-row items-center gap-2">
-              <Star className="w-5 h-5 text-accent" />
-              <CardTitle className="font-heading text-lg">Presença — Aula Especial</CardTitle>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button type="button" className="ml-auto">
-                    <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="max-w-xs text-xs p-3">
-                    Percentual de aulas especiais obrigatórias em que você registrou presença, em relação ao total de aulas especiais já realizadas no período.
-                </PopoverContent>
-              </Popover>
-            </CardHeader>
-            <CardContent>
-              {!aulaEspecialHasStarted ? (
-                <p className="text-center py-10 text-muted-foreground font-body">Sem dados de aulas especiais.</p>
-              ) : (
-                <DonutChart
-                  data={aulaEspecialData}
-                  centerLabel="Especial"
-                  centerValue={`${aulaEspecialPerc}%`}
-                  colorFn={attendanceColorFn}
-                />
-              )}
-            </CardContent>
-          </Card>
+function Percurso({ data }: { data: PainelData }) {
+  if (!data.modules.length) return null;
+  const idx = data.modules.findIndex((m) => m.current);
+  const cur = data.modules[idx];
+  return (
+    <section
+      aria-label="Percurso"
+      className={cn(card, "flex flex-col gap-4 px-5 py-[18px] md:flex-row md:items-center md:gap-7 md:px-6")}
+    >
+      <span className="flex shrink-0 flex-col gap-0.5">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-gold-ink">Percurso</span>
+        <span className="whitespace-nowrap text-[14.5px] font-semibold">
+          Módulo {idx + 1} de {data.modules.length} · {data.lessonsDone} de {data.lessonsTotal} aulas
+        </span>
+      </span>
+      <div
+        className="grid min-w-0 flex-grow gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${data.modules.length}, minmax(0, 1fr))` }}
+      >
+        {data.modules.map((m) => {
+          const pct = m.total ? (m.done / m.total) * 100 : 0;
+          return (
+            <div key={m.id} title={`${m.name} · ${m.done}/${m.total} aulas`} className="flex min-w-0 flex-col gap-1.5">
+              <div className="h-1 overflow-hidden rounded-sm bg-[#ECE9E1]">
+                <div className={cn("h-1", pct >= 100 ? "bg-primary" : "bg-gold")} style={{ width: `${pct}%` }} />
+              </div>
+              <span className={cn("truncate text-xs", m.current ? "font-medium text-foreground" : "text-ink-3")}>
+                <span className="md:hidden">{m.n}</span>
+                <span className="hidden md:inline">
+                  {m.n} · {m.name}
+                </span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {cur && (
+        <span className="text-[13px] text-ink-3 md:hidden">
+          Em andamento: <span className="font-medium text-foreground">{cur.name}</span> · {cur.done} de {cur.total} aulas
+        </span>
+      )}
+      <Link to="/dashboard/aulas" className="shrink-0 text-sm font-medium text-primary no-underline hover:text-gold-dark">
+        Ver aulas →
+      </Link>
+    </section>
+  );
+}
 
-          <Card className="card-academic">
-            <CardHeader className="flex flex-row items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-accent" />
-              <CardTitle className="font-heading text-lg">Status dos Questionários</CardTitle>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button type="button" className="ml-auto">
-                    <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="max-w-xs text-xs p-3">
-                    Percentual de questionários respondidos em relação aos que já venceram o prazo. Questionários ainda dentro do prazo (mesmo já abertos) só entram na conta depois que o prazo passar.
-                </PopoverContent>
-              </Popover>
-            </CardHeader>
-            <CardContent>
-              {quizData.length === 0 || (quizData[0].qty === 0 && quizData[1].qty === 0) ? (
-                <p className="text-center py-10 text-muted-foreground font-body">Sem dados de questionários.</p>
-              ) : (
-                <DonutChart
-                  data={quizData}
-                  centerLabel="Total"
-                  centerValue={`${mainQuizPerc}%`}
-                  colorFn={quizColorFn}
-                />
-              )}
-            </CardContent>
-          </Card>
+/* ── Agenda e TCC ─────────────────────────────────────────────────── */
 
-          <Card className="card-academic">
-            <CardHeader className="flex flex-row items-center gap-2">
-              <BookOpenCheck className="w-5 h-5 text-accent" />
-              <CardTitle className="font-heading text-lg">Status das Leituras</CardTitle>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button type="button" className="ml-auto">
-                    <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="max-w-xs text-xs p-3">
-                    Percentual de leituras obrigatórias confirmadas em relação às aulas cujo prazo (início da aula) já venceu. Se você confirmar uma leitura antes da aula dela acontecer, ela só entra nessa conta depois que a aula ocorrer — confirmar adiantado não altera o percentual na hora.
-                </PopoverContent>
-              </Popover>
-            </CardHeader>
-            <CardContent>
-              {readingData.length === 0 || (readingData[0].qty === 0 && readingData[1].qty === 0) ? (
-                <p className="text-center py-10 text-muted-foreground font-body">Sem dados de leitura.</p>
-              ) : (
-                <DonutChart
-                  data={readingData}
-                  centerLabel="Total"
-                  centerValue={`${mainReadingPerc}%`}
-                  colorFn={readingColorFn}
-                />
-              )}
-            </CardContent>
-          </Card>
+function Agenda({ data }: { data: PainelData }) {
+  return (
+    <div className={cn(card, "px-5 pb-2 pt-6 sm:px-8 sm:pb-3 sm:pt-7")}>
+      <div className="flex items-end justify-between pb-4">
+        <SectionTitle eyebrow="Próximos 14 dias" title="Agenda" />
+        <Link to="/dashboard/calendario" className="text-sm font-medium text-primary hover:text-gold-dark">
+          Calendário completo
+        </Link>
+      </div>
+      {data.agenda.length === 0 && (
+        <p className="m-0 border-t border-line-soft py-5 text-sm text-ink-4">Nada marcado para as próximas duas semanas.</p>
+      )}
+      {data.agenda.slice(0, 6).map((ev) => {
+        const d = dateOnly(ev.date);
+        const inner = (
+          <>
+            <div className="flex w-[52px] shrink-0 flex-col items-center rounded-lg border border-border py-1.5">
+              <span className="font-mono text-[10.5px] tracking-[0.08em] text-gold-ink">{monthTag(d)}</span>
+              <span className="text-2xl font-medium leading-[1.1] tracking-[-0.02em]">{String(d.getDate()).padStart(2, "0")}</span>
+            </div>
+            <div className="flex min-w-0 flex-col gap-[3px]">
+              <span className="truncate text-[15px] font-semibold">{ev.title}</span>
+              <span className="text-[13px] text-ink-4">{[weekdayName(d), hm(ev.time), ev.kind].filter(Boolean).join(" · ")}</span>
+            </div>
+          </>
+        );
+        return ev.lessonId ? (
+          <Link
+            key={ev.key}
+            to={`/dashboard/aulas?aula=${ev.lessonId}`}
+            className="-mx-2 flex items-center gap-[18px] rounded-lg border-t border-line-soft px-2 py-4 text-foreground transition-colors hover:bg-subtle"
+          >
+            {inner}
+          </Link>
+        ) : (
+          <div key={ev.key} className="flex items-center gap-[18px] border-t border-line-soft py-4">
+            {inner}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const fmtDeadline = (iso: string) => {
+  const d = new Date(iso);
+  return `${ddmm(d)}, ${clock(d)}`;
+};
+
+function TccCard({ tcc }: { tcc: TccState }) {
+  if (tcc.kind === "hidden") return null;
+  const status: Record<Exclude<TccState["kind"], "hidden">, { title: string; text: ReactNode; dot: string; cta: string; primary?: boolean }> = {
+    fechado: { title: "Envio ainda não abriu", text: "", dot: "", cta: "Ver modelo e orientações" },
+    aberto: {
+      title: "Ainda não entregue",
+      text: "O período de envio está aberto. Depois de enviar, o status muda para “aguardando aprovação”.",
+      dot: "border-2 border-gold-dark",
+      cta: "Enviar TCC",
+      primary: true,
+    },
+    encerrado: {
+      title: "Prazo de envio encerrado",
+      text: "O período de envio terminou sem um arquivo seu. Fale com a coordenação.",
+      dot: "bg-destructive-mid",
+      cta: "Ver TCC",
+    },
+    aguardando: {
+      title: "Aguardando aprovação",
+      text: "Seu trabalho foi enviado. Você recebe um aviso quando a coordenação revisar.",
+      dot: "bg-gold",
+      cta: "Ver envio",
+    },
+    ajustes: {
+      title: "Ajustes pedidos",
+      text: "A coordenação pediu ajustes no seu trabalho. Veja os comentários e envie uma nova versão.",
+      dot: "bg-destructive-mid",
+      cta: "Ver comentários",
+      primary: true,
+    },
+    aprovado: { title: "TCC aprovado", text: "Seu trabalho foi aprovado. Esta etapa da formação está concluída.", dot: "bg-primary", cta: "Ver TCC" },
+  };
+  const s = status[tcc.kind];
+  const days = tcc.kind === "fechado" ? Math.ceil((new Date(tcc.opensAt).getTime() - Date.now()) / 86400000) : 0;
+
+  return (
+    <div className={cn(card, "flex flex-col gap-3.5 px-6 py-6")}>
+      <Eyebrow>Trabalho de conclusão</Eyebrow>
+      <div className="flex items-center gap-2.5">
+        {tcc.kind === "fechado" ? (
+          <Lock className="h-4 w-4 text-muted-foreground" />
+        ) : (
+          <span className={cn("h-2.5 w-2.5 rounded-full", s.dot)} />
+        )}
+        <span className="text-[17px] font-semibold">{s.title}</span>
+      </div>
+      {tcc.kind === "fechado" && (
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border">
+          <span className="flex flex-col gap-0.5 bg-[#FAF8F4] px-3 py-2.5">
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Abre em</span>
+            <span className="text-[14.5px] font-semibold">{ddmm(new Date(tcc.opensAt))}</span>
+          </span>
+          <span className="flex flex-col gap-0.5 bg-[#FAF8F4] px-3 py-2.5">
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Prazo final</span>
+            <span className="text-[14.5px] font-semibold">{tcc.deadline ? fmtDeadline(tcc.deadline) : "A definir"}</span>
+          </span>
+        </div>
+      )}
+      <p className="m-0 text-sm leading-normal text-ink-3">
+        {tcc.kind === "fechado"
+          ? `${days <= 1 ? "Abre amanhã" : `Faltam ${days} dias para abrir`}. Enquanto isso, você já pode baixar o modelo e ler as orientações.`
+          : tcc.kind === "aberto" && tcc.deadline
+            ? `O período de envio está aberto até ${fmtDeadline(tcc.deadline)}. Depois de enviar, o status muda para “aguardando aprovação”.`
+            : s.text}
+      </p>
+      <Link
+        to="/dashboard/tcc"
+        className={cn(
+          "flex h-11 items-center justify-center rounded-lg border text-sm font-medium transition-colors",
+          s.primary ? "border-primary text-primary hover:bg-secondary" : "border-input bg-card text-ink-2 hover:bg-secondary",
+        )}
+      >
+        {s.cta}
+      </Link>
+    </div>
+  );
+}
+
+/* ── Esqueleto ────────────────────────────────────────────────────── */
+
+function Skeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando o painel">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className={cn(card, "h-[320px] animate-pulse")} />
+        <div className="h-[320px] animate-pulse rounded-xl bg-primary/90" />
+      </div>
+      <div className={cn(card, "h-[190px] animate-pulse")} />
+    </div>
+  );
+}
+
+/* ── Página ───────────────────────────────────────────────────────── */
+
+export default function DashboardHome() {
+  const { profile } = useAuth();
+  const { selectedCohort } = useCohort();
+  const { items, openInbox } = useInbox();
+  const { data, error, reload, setData } = useStudentPainel();
+  const { checkIn, busy } = usePresenceCheckIn();
+  const [presenceAt, setPresenceAt] = useState<Date | null>(null);
+  const [readingOpen, setReadingOpen] = useState(false);
+  const { save: saveReading, saving: readingSaving } = useReadingConfirm();
+
+  const now = new Date();
+  const firstName = (profile?.full_name || "").split(" ")[0];
+  const unreadAnn = items.filter((i) => !i.read);
+
+  async function register() {
+    if (!data?.todayLesson) return;
+    const res = await checkIn(data.todayLesson);
+    if (res.ok === true) {
+      setPresenceAt(res.at);
+      setData((d) => (d ? { ...d, presenceDone: true } : d));
+      toast.success(`Presença registrada às ${clock(res.at)}`, { description: "Ela já conta no seu percentual de presença." });
+      void reload();
+    } else {
+      toast.error("Não foi possível registrar a presença", { description: "message" in res ? res.message : "", duration: 8000 });
+    }
+  }
+
+  async function setReading(confirm: boolean) {
+    const lesson = data?.readingLesson;
+    if (!lesson || !(await saveReading(lesson.id, confirm))) return;
+    setData((d) => (d ? { ...d, readingConfirmed: confirm } : d));
+    setReadingOpen(false);
+    if (confirm) {
+      toast.success("Leitura confirmada", {
+        description: `Ela entra no seu percentual depois da aula de ${ddmm(dateOnly(lesson.scheduled_date!))}.`,
+        action: { label: "Desfazer", onClick: () => void setReading(false) },
+      });
+    }
+  }
+
+  const pendingCount = data
+    ? (data.todayLesson && !data.presenceDone ? 1 : 0) +
+      (data.readingLesson && !data.readingConfirmed ? 1 : 0) +
+      (data.openQuizzes.length ? 1 : 0)
+    : null;
+
+  return (
+    <PageBody className="lg:gap-10">
+      <section className="order-1 flex flex-col gap-2.5 md:gap-3 lg:order-none">
+        <span className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
+          {longDay(now)}
+          {selectedCohort && <span className="md:hidden"> · {selectedCohort.name}</span>}
+        </span>
+        <h1 className="m-0 text-[34px] font-light leading-[1.05] tracking-[-0.03em] md:text-[52px]">
+          {greeting(now)}
+          {firstName ? `, ${firstName}` : ""}.
+        </h1>
+        <p className="m-0 min-h-6 text-[15px] text-ink-3 md:text-base">
+          {pendingCount == null
+            ? ""
+            : pendingCount === 0
+              ? "Tudo em dia por aqui. Bom estudo."
+              : pendingCount === 1
+                ? "Você tem 1 pendência para resolver."
+                : `Você tem ${pendingCount} pendências para resolver.`}
+        </p>
+      </section>
+
+      {unreadAnn.length > 0 && (
+        <button
+          type="button"
+          onClick={() => openInbox(unreadAnn[0].key)}
+          className="order-3 flex min-h-[52px] w-full items-center gap-3.5 rounded-[10px] border border-gold-line bg-gold-tint px-5 py-2.5 text-left text-foreground transition-colors hover:bg-gold-soft lg:order-none lg:-mt-4"
+        >
+          <span className="hidden shrink-0 font-mono text-[10.5px] uppercase tracking-[0.1em] text-gold-ink sm:inline">
+            Novo aviso
+          </span>
+          <span className="min-w-0 flex-grow truncate text-[14.5px] font-medium">{unreadAnn[0].title}</span>
+          {unreadAnn.length > 1 && (
+            <span className="hidden shrink-0 text-[13px] text-muted-foreground sm:inline">+{unreadAnn.length - 1} não lidos</span>
+          )}
+          <span className="shrink-0 text-sm font-medium text-primary">Ler →</span>
+        </button>
+      )}
+
+      {error && (
+        <div className="order-2 flex items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive-soft px-5 py-4 text-sm text-destructive">
+          {error}
+          <button type="button" onClick={() => void reload()} className="font-medium underline underline-offset-2">
+            Tentar de novo
+          </button>
         </div>
       )}
 
-      {/* Card TCC — só para alunos após abertura */}
-      {profile?.role === "aluno" && tccStatus !== "hidden" && (
-        <Card className="card-academic mt-2">
-          <CardHeader className="flex flex-row items-center gap-2 pb-2">
-            {tccStatus === "approved"
-              ? <FileCheck className="w-5 h-5 text-green-500" />
-              : tccStatus === "pending"
-              ? <FileClock className="w-5 h-5 text-amber-500" />
-              : <FileX className="w-5 h-5 text-muted-foreground" />}
-            <CardTitle className="font-heading text-lg">Trabalho de Conclusão de Curso</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className={`text-sm font-body ${tccStatus === "approved" ? "text-green-600" : tccStatus === "pending" ? "text-amber-600" : "text-muted-foreground"}`}>
-              {tccStatus === "approved"
-                ? "✓ TCC entregue e aprovado pelo professor."
-                : tccStatus === "pending"
-                ? "Aguardando aprovação do professor."
-                : "TCC ainda não entregue. Acesse a aba TCC para enviar."}
-            </p>
-          </CardContent>
-        </Card>
+      {!data && !error && (
+        <div className="order-2 lg:order-none">
+          <Skeleton />
+        </div>
       )}
-    </div>
+
+      {data && (
+        <>
+          {/* No celular a ordem é: pendências, aviso, próxima aula, percurso, desempenho, agenda. */}
+          <section className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-6">
+            <div className="order-2 lg:order-none">
+              <Pendencias
+                data={data}
+                onRegister={() => void register()}
+                registering={busy}
+                presenceAt={presenceAt}
+                onOpenReading={() => setReadingOpen(true)}
+              />
+            </div>
+            <div className="order-4 lg:order-none">
+              <NextLessonCard
+                lesson={data.nextLesson}
+                moduleN={data.nextLesson ? data.modules.findIndex((m) => m.id === data.nextLesson!.module_id) + 1 || null : null}
+              />
+            </div>
+          </section>
+
+          <div className="order-6 lg:order-none">
+            <Desempenho metrics={data.metrics} />
+          </div>
+          <div className="order-5 lg:order-none">
+            <Percurso data={data} />
+          </div>
+
+          <section
+            className={cn(
+              "order-7 grid items-stretch gap-6 lg:order-none",
+              data.tcc.kind !== "hidden" && "lg:grid-cols-[minmax(0,1fr)_360px]",
+            )}
+          >
+            <Agenda data={data} />
+            <TccCard tcc={data.tcc} />
+          </section>
+        </>
+      )}
+
+      <ReadingDrawer
+        lesson={data?.readingLesson ?? null}
+        open={readingOpen}
+        onOpenChange={setReadingOpen}
+        onConfirm={() => void setReading(true)}
+        saving={readingSaving}
+      />
+    </PageBody>
   );
 }

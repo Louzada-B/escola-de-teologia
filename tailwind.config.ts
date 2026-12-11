@@ -14,6 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
+        sans: ["var(--font-sans)"],
+        mono: ["var(--font-mono)"],
         heading: ["var(--font-heading)"],
         body: ["var(--font-body)"],
       },
@@ -25,14 +27,38 @@ export default {
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
+          hover: "hsl(var(--primary-hover))",
           foreground: "hsl(var(--primary-foreground))",
         },
+        gold: {
+          DEFAULT: "hsl(var(--accent))",
+          hover: "hsl(var(--accent-hover))",
+          light: "hsl(var(--gold-light))",
+          dark: "hsl(var(--gold-dark))",
+          ink: "hsl(var(--gold-ink))",
+          soft: "hsl(var(--gold-soft))",
+          tint: "hsl(var(--gold-tint))",
+          line: "hsl(var(--gold-line))",
+        },
+        ink: {
+          2: "hsl(var(--ink-2))",
+          3: "hsl(var(--ink-3))",
+          4: "hsl(var(--ink-4))",
+          faint: "hsl(var(--faint))",
+        },
+        line: {
+          DEFAULT: "hsl(var(--border))",
+          soft: "hsl(var(--line-soft))",
+        },
+        subtle: "hsl(var(--subtle))",
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
+          mid: "hsl(var(--destructive-mid))",
+          soft: "hsl(var(--destructive-soft))",
           foreground: "hsl(var(--destructive-foreground))",
         },
         muted: {
@@ -60,9 +86,20 @@ export default {
           "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
+          hover: "hsl(var(--sidebar-hover))",
+          muted: "hsl(var(--sidebar-muted))",
+          title: "hsl(var(--sidebar-title))",
+          sub: "hsl(var(--sidebar-sub))",
+          raised: "hsl(var(--sidebar-raised))",
+          "raised-border": "hsl(var(--sidebar-raised-border))",
+          icon: "hsl(var(--sidebar-icon))",
         },
       },
+      letterSpacing: {
+        label: "0.1em",
+      },
       borderRadius: {
+        xl: "12px",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
