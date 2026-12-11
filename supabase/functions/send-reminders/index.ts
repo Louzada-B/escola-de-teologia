@@ -173,10 +173,12 @@ async function buildCohortIndex(admin: ReturnType<typeof createClient>) {
   const { data: activeCohorts } = await admin
     .from("cohorts").select("id, start_date, end_date").eq("is_active", true);
 
-  const { data: cohortStudents } = await admin
-    .from("cohort_students").select("user_id, cohort_id");
-
   const activeCohortIds = new Set((activeCohorts || []).map((c: any) => c.id));
+  // Só as turmas ativas: a tabela inteira passa do limite de 1.000 linhas da API
+  // com algumas turmas e os alunos excedentes ficariam sem lembrete.
+  const { data: cohortStudents } = activeCohortIds.size
+    ? await admin.from("cohort_students").select("user_id, cohort_id").in("cohort_id", [...activeCohortIds])
+    : { data: [] };
   const studentsByCohort: Record<string, Set<string>> = {};
   (cohortStudents || []).forEach((cs: any) => {
     if (!activeCohortIds.has(cs.cohort_id)) return;

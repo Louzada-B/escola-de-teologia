@@ -22,6 +22,7 @@ import {
   type Row,
 } from "@/lib/importSheets";
 import { cn } from "@/lib/utils";
+import { fetchAll } from "@/lib/fetchAll";
 
 /**
  * Gestão · Importar dados (Configuração). Planilha → conferência linha a linha →
@@ -54,10 +55,11 @@ export default function GestaoImportar() {
   const loadLookups = useCallback(async () => {
     const [m, l, q, r, qq] = await Promise.all([
       supabase.from("modules").select("id, title, order_index"),
-      supabase.from("lessons").select("id, title, module_id, scheduled_date, end_time"),
-      supabase.from("quizzes").select("id, title"),
-      supabase.from("quiz_responses").select("quiz_id"),
-      supabase.from("quiz_questions").select("quiz_id, order_index"),
+      fetchAll(() => supabase.from("lessons").select("id, title, module_id, scheduled_date, end_time").order("id")),
+      fetchAll(() => supabase.from("quizzes").select("id, title").order("id")),
+      // Sem paginar, respostas além das 1.000 primeiras sumiam e um questionário já respondido podia ser sobrescrito.
+      fetchAll(() => supabase.from("quiz_responses").select("quiz_id").order("id")),
+      fetchAll(() => supabase.from("quiz_questions").select("quiz_id, order_index").order("id")),
     ]);
     const answered = new Set((r.data || []).map((x) => x.quiz_id));
     const maxOrder = new Map<string, number>();

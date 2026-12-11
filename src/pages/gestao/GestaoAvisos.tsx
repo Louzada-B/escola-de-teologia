@@ -11,6 +11,7 @@ import { useGestaoPainel } from "@/hooks/useGestaoPainel";
 import { htmlToText, sanitizeHtml } from "@/lib/safeHtml";
 import { clock, ddmm } from "@/lib/ptDates";
 import { cn } from "@/lib/utils";
+import { fetchAll } from "@/lib/fetchAll";
 
 /**
  * Gestão · Avisos: o que chega na central de avisos e no celular do aluno.
@@ -73,7 +74,7 @@ export default function GestaoAvisos() {
     const authorIds = [...new Set(list.map((a) => a.created_by))];
     const [readRes, profRes] = await Promise.all([
       ids.length
-        ? supabase.from("notification_reads").select("user_id, source_id").eq("source_type", "announcement").in("source_id", ids)
+        ? fetchAll(() => supabase.from("notification_reads").select("user_id, source_id").eq("source_type", "announcement").in("source_id", ids).order("id"))
         : Promise.resolve({ data: [] }),
       authorIds.length ? supabase.from("profiles").select("id, full_name").in("id", authorIds) : Promise.resolve({ data: [] }),
     ]);

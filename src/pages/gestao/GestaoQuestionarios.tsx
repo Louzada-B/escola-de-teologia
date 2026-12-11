@@ -9,6 +9,7 @@ import type { Json } from "@/integrations/supabase/types";
 import SidePanel from "@/components/layout/SidePanel";
 import { clock, dateOnly, ddmm } from "@/lib/ptDates";
 import { cn } from "@/lib/utils";
+import { fetchAll } from "@/lib/fetchAll";
 
 /**
  * Gestão · Questionários. Lista à esquerda; à direita a configuração, as perguntas
@@ -250,7 +251,7 @@ export default function GestaoQuestionarios() {
     }
     void (async () => {
       const [r, p] = await Promise.all([
-        supabase.from("quiz_responses").select("quiz_id, user_id, score, submitted_at, answers").in("user_id", ids),
+        fetchAll(() => supabase.from("quiz_responses").select("quiz_id, user_id, score, submitted_at, answers").in("user_id", ids).order("id")),
         supabase.from("profiles").select("id, full_name, role").in("id", ids),
       ]);
       setResps((r.data || []) as Resp[]);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCohort } from "@/contexts/CohortContext";
 import { MIN_PCT, MIN_SPECIAL } from "@/lib/completion";
+import { fetchAll } from "@/lib/fetchAll";
 
 /**
  * Dados do Painel da turma (gestão). Mesmas regras de conclusão do aluno
@@ -106,17 +107,17 @@ export function useGestaoPainel() {
 
     const [attRes, readRes, respRes, filesRes, qqRes] = await Promise.all([
       lessonIds.length && ids.length
-        ? supabase.from("attendance_records").select("user_id, lesson_id, checked_in_at, marked_by").in("lesson_id", lessonIds).in("user_id", ids)
+        ? fetchAll(() => supabase.from("attendance_records").select("user_id, lesson_id, checked_in_at, marked_by").in("lesson_id", lessonIds).in("user_id", ids).order("id"))
         : Promise.resolve({ data: [] }),
       readingIds.length && ids.length
-        ? supabase.from("reading_confirmations").select("user_id, lesson_id, confirmed_by_professor").in("lesson_id", readingIds).in("user_id", ids)
+        ? fetchAll(() => supabase.from("reading_confirmations").select("user_id, lesson_id, confirmed_by_professor").in("lesson_id", readingIds).in("user_id", ids).order("id"))
         : Promise.resolve({ data: [] }),
       quizzes.length && ids.length
-        ? supabase.from("quiz_responses").select("user_id, quiz_id, score").in("quiz_id", quizzes.map((q) => q.id)).in("user_id", ids)
+        ? fetchAll(() => supabase.from("quiz_responses").select("user_id, quiz_id, score").in("quiz_id", quizzes.map((q) => q.id)).in("user_id", ids).order("id"))
         : Promise.resolve({ data: [] }),
       readingIds.length ? supabase.from("lesson_files").select("lesson_id").eq("is_reading", true).in("lesson_id", readingIds) : Promise.resolve({ data: [] }),
       // Só a gestão lê as perguntas; serve para o acerto médio de cada questionário.
-      quizzes.length ? supabase.from("quiz_questions").select("quiz_id").in("quiz_id", quizzes.map((q) => q.id)) : Promise.resolve({ data: [] }),
+      quizzes.length ? fetchAll(() => supabase.from("quiz_questions").select("quiz_id").in("quiz_id", quizzes.map((q) => q.id)).order("id")) : Promise.resolve({ data: [] }),
     ]);
 
     const attendance = (attRes.data || []) as PAttendance[];

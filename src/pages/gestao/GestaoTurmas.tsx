@@ -8,6 +8,7 @@ import { useCohort } from "@/contexts/CohortContext";
 import { supabase } from "@/integrations/supabase/client";
 import PageHeader, { PageBody } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
+import { fetchAll } from "@/lib/fetchAll";
 
 /**
  * Gestão · Turmas: período, situação (ativa/encerrada), formatura, presença com GPS
@@ -84,9 +85,7 @@ export default function GestaoTurmas() {
   const refreshCohorts = () => qc.invalidateQueries({ queryKey: ["cohorts"] });
 
   useEffect(() => {
-    void supabase
-      .from("cohort_students")
-      .select("cohort_id, user_id")
+    void fetchAll<{ cohort_id: string; user_id: string }>(() => supabase.from("cohort_students").select("cohort_id, user_id").order("id"))
       .then(({ data }) => {
         const m: Record<string, string[]> = {};
         (data || []).forEach((r) => (m[r.cohort_id] ||= []).push(r.user_id));
