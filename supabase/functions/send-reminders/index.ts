@@ -96,7 +96,16 @@ async function sendPush(admin: ReturnType<typeof createClient>, userIds: string[
 // em vez de continuar em cima de uma conexão que pode ter ficado num estado
 // ruim.
 interface ConnHolder {
-  client: SMTPClient;
+  // Aberta só no primeiro e-mail. Abrir no começo de toda chamada (o cron de
+  // presença roda a cada minuto, quase sempre sem e-mail) e fechar antes do
+  // handshake terminar deixava um erro solto ("Interrupted: operation
+  // canceled") que derrubava o worker; a chamada seguinte recebia 503.
+  client: SMTPClient | null;
+}
+
+function smtp(conn: ConnHolder): SMTPClient {
+  if (!conn.client) conn.client = newSmtpClient();
+  return conn.client;
 }
 
 function newSmtpClient(): SMTPClient {
@@ -118,7 +127,7 @@ async function sendEmail(conn: ConnHolder, to: string, subject: string, html: st
     html,
   };
   try {
-    await conn.client.send(params);
+    await smtp(conn).send(params);
   } catch (err: any) {
     const msg = String(err?.message || "");
     // Código 4xx = erro temporário do lado do servidor (o próprio SMTP pede
@@ -128,7 +137,7 @@ async function sendEmail(conn: ConnHolder, to: string, subject: string, html: st
     // tentativa abre uma conexão de verdade nova, não reaproveita a mesma.
     if (/\b4\d{2}\b/.test(msg)) {
       console.warn(`[sendEmail] erro tempor\u00e1rio pra ${to}, abrindo conex\u00e3o nova e tentando de novo em 3s:`, msg);
-      try { await conn.client.close(); } catch (_) { /* já pode estar quebrada */ }
+      try { await conn.client?.close(); } catch (_) { /* já pode estar quebrada */ }
       await new Promise((r) => setTimeout(r, 3000));
       conn.client = newSmtpClient();
       await conn.client.send(params);
@@ -777,7 +786,7 @@ Deno.serve(async (req) => {
   // receber. Guardada num "holder" mutável porque, se um envio falhar, a
   // conexão pode precisar ser trocada no meio do lote (ver sendEmail) --
   // fechada de propósito no finally, mesmo se algo der errado.
-  const conn: ConnHolder = { client: newSmtpClient() };
+  const conn: ConnHolder = { client: null };
 
   try {
     const admin = createClient(supabaseUrl, serviceKey);
@@ -829,7 +838,7 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } finally {
     try {
-      await conn.client.close();
+      if (conn.client) await conn.client.close();
     } catch (_) {
       // conexão já pode estar fechada/quebrada nesse ponto -- ignora
     }
