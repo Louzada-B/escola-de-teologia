@@ -198,52 +198,57 @@ function Pendencias({
   }
 
   const q = data.openQuizzes;
-  if (q.length === 0) doneN++;
-  const nextUntil = q.find((x) => x.until)?.until;
-  rows.push(
-    <PendingRow
-      key="quiz"
-      n={rows.length + 1}
-      label="Questionários"
-      title={q.length === 0 ? "Questionários em dia" : q.length === 1 ? "1 questionário aguardando resposta" : `${q.length} questionários aguardando resposta`}
-      done={q.length === 0}
-      meta={
-        q.length === 0
-          ? "Nenhum questionário aberto sem resposta"
-          : nextUntil
-            ? `${q.length === 1 ? "O prazo" : "O próximo prazo"} encerra em ${ddmm(new Date(nextUntil))}, às ${clock(new Date(nextUntil))}`
-            : q[0].title
-      }
-      action={
-        q.length === 0 ? (
-          <span className={doneChip}>
-            <Check className="h-4 w-4 text-primary" strokeWidth={2.4} />
-            Em dia
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={btnPrimary}
-            onClick={() => navigate(q.length === 1 ? `/dashboard/questionarios?quiz=${q[0].id}` : "/dashboard/questionarios")}
-          >
-            Responder
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        )
-      }
-    />,
-  );
+  // Só entra quando há questionário aberto: "em dia" sem nenhum questionário era progresso falso.
+  if (q.length > 0 || data.openAnsweredCount > 0) {
+    if (q.length === 0) doneN++;
+    const nextUntil = q.find((x) => x.until)?.until;
+    rows.push(
+      <PendingRow
+        key="quiz"
+        n={rows.length + 1}
+        label="Questionários"
+        title={q.length === 0 ? "Questionários em dia" : q.length === 1 ? "1 questionário aguardando resposta" : `${q.length} questionários aguardando resposta`}
+        done={q.length === 0}
+        meta={
+          q.length === 0
+            ? "Nenhum questionário aberto sem resposta"
+            : nextUntil
+              ? `${q.length === 1 ? "O prazo" : "O próximo prazo"} encerra em ${ddmm(new Date(nextUntil))}, às ${clock(new Date(nextUntil))}`
+              : q[0].title
+        }
+        action={
+          q.length === 0 ? (
+            <span className={doneChip}>
+              <Check className="h-4 w-4 text-primary" strokeWidth={2.4} />
+              Em dia
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => navigate(q.length === 1 ? `/dashboard/questionarios?quiz=${q[0].id}` : "/dashboard/questionarios")}
+            >
+              Responder
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )
+        }
+      />,
+    );
+  }
 
   const total = rows.length;
   return (
     <div className={cn(card, "px-5 pb-1 pt-6 sm:px-8 sm:pb-3 sm:pt-7")}>
       <div className="flex items-end justify-between pb-4 sm:pb-5">
         <SectionTitle eyebrow="Agora" title="Pendências" />
-        <span className="font-mono text-xs text-muted-foreground">
-          {doneN} de {total} {doneN === 1 ? "concluída" : "concluídas"}
-        </span>
+        {total > 0 && (
+          <span className="font-mono text-xs text-muted-foreground">
+            {doneN} de {total} {doneN === 1 ? "concluída" : "concluídas"}
+          </span>
+        )}
       </div>
-      {rows}
+      {total > 0 ? rows : <p className="m-0 border-t border-border pb-5 pt-4 text-[14.5px] text-muted-foreground sm:pb-4">Nada pendente agora.</p>}
       {data.missedQuizzes.length > 0 && (
         <div className="mb-4 flex flex-col gap-1 rounded-lg bg-destructive-soft px-4 py-3 text-[13.5px] leading-normal text-destructive sm:mb-3">
           <span className="font-semibold">

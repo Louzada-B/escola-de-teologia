@@ -64,6 +64,8 @@ export type PainelData = {
   readingLesson: Lesson | null; // próxima aula com leitura obrigatória (ainda não começou)
   readingConfirmed: boolean;
   openQuizzes: { id: string; title: string; until: string | null }[];
+  /** Questionários abertos agora (dentro do prazo) que o aluno já respondeu. */
+  openAnsweredCount: number;
   missedQuizzes: { id: string; title: string; until: string }[];
   nextLesson: Lesson | null;
   metrics: Metric[];
@@ -187,6 +189,7 @@ export function useStudentPainel() {
       .filter((q) => !answered.has(q.id) && !(q.available_until && q.available_until < nowIso))
       .sort((a, b) => ((a.available_until || "9") < (b.available_until || "9") ? -1 : 1))
       .map((q) => ({ id: q.id, title: cleanQuizTitle(q.title), until: q.available_until }));
+    const openAnsweredCount = opened.filter((q) => answered.has(q.id) && !(q.available_until && q.available_until < nowIso)).length;
     const missedSince = new Date(now.getTime() - 14 * 86400000).toISOString();
     const missedQuizzes = due
       .filter((q) => !answered.has(q.id) && q.available_until! >= missedSince)
@@ -282,6 +285,7 @@ export function useStudentPainel() {
       readingLesson,
       readingConfirmed: !!readingLesson && confirmed.has(readingLesson.id),
       openQuizzes,
+      openAnsweredCount,
       missedQuizzes,
       nextLesson,
       metrics,
