@@ -52,6 +52,8 @@ export type Painel = {
   tcc: { user_id: string; status: string; created_at: string; updated_at: string }[];
   tccDeadline: string | null;
   events: PEvent[];
+  /** A turma tem formatura cadastrada (em qualquer data). */
+  hasFormatura: boolean;
   evaluations: { count: number; avg: number | null } | null;
 };
 
@@ -77,7 +79,7 @@ export function useGestaoPainel() {
     const today = localToday();
     const in14 = new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA");
 
-    const [profRes, lesRes, quizRes, tccRes, setRes, evRes, evalRes] = await Promise.all([
+    const [profRes, lesRes, quizRes, tccRes, setRes, evRes, evalRes, gradRes] = await Promise.all([
       ids.length ? supabase.from("profiles").select("id, full_name, email, phone, role").in("id", ids) : Promise.resolve({ data: [] }),
       supabase
         .from("lessons")
@@ -97,6 +99,7 @@ export function useGestaoPainel() {
         .lte("event_date", c.is_active ? in14 : "9999-12-31")
         .order("event_date"),
       supabase.from("course_evaluations").select("overall_rating").eq("cohort_id", c.id),
+      supabase.from("calendar_events").select("id", { count: "exact", head: true }).eq("cohort_id", c.id).eq("event_type", "formatura"),
     ]);
 
     const lessons = (lesRes.data || []) as PLesson[];
@@ -188,6 +191,7 @@ export function useGestaoPainel() {
       tcc,
       tccDeadline: (setRes.data as { deadline: string | null } | null)?.deadline ?? null,
       events: ((evRes.data || []) as (PEvent & { cohort_id: string | null })[]).filter((e) => !e.cohort_id || e.cohort_id === c.id),
+      hasFormatura: (gradRes.count ?? 0) > 0,
       evaluations: evalRes.error ? null : { count: ratings.length, avg: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null },
     });
     setLoading(false);

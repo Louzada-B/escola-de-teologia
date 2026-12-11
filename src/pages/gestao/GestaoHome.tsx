@@ -39,7 +39,7 @@ type Task = { id: string; n: number; title: string; meta: string; cta: string; t
 
 /* ── Pendências ──────────────────────────────────────────────────── */
 
-function buildTasks(p: Painel, active: boolean): Task[] {
+function buildTasks(p: Painel, active: boolean, endDate: string | null): Task[] {
   const t: Task[] = [];
   if (active) {
     const pending = p.tcc.filter((s) => s.status === "pending");
@@ -84,9 +84,25 @@ function buildTasks(p: Painel, active: boolean): Task[] {
         urgent: true,
       });
     }
+    // Nos últimos 30 dias da turma, cobra a formatura: sem ela, o formando chega
+    // à tela de conclusão sem ver a data.
+    if (!p.hasFormatura && endDate) {
+      const days = Math.round((dateOnly(endDate).getTime() - dateOnly(p.today).getTime()) / 86400000);
+      if (days <= 30) {
+        t.push({
+          id: "formatura",
+          n: 1,
+          title: "Formatura sem data cadastrada",
+          meta: days < 0 ? `A turma terminou em ${ddmm(dateOnly(endDate))}` : days === 0 ? "A turma termina hoje" : `A turma termina em ${days} ${days === 1 ? "dia" : "dias"} (${ddmm(dateOnly(endDate))})`,
+          cta: "Cadastrar",
+          to: "/gestao/turmas",
+          urgent: days <= 7,
+        });
+      }
+    }
   } else {
     // Certificado é impresso e entregue na formatura presencial (04/12): aqui só cobra a data dela.
-    if (!p.events.some((e) => e.event_type === "formatura")) {
+    if (!p.hasFormatura) {
       const formandos = p.students.filter((s) => s.eligible).length;
       t.push({
         id: "formatura",
@@ -434,7 +450,7 @@ export default function GestaoHome() {
     const curModule = nextLesson?.module_id ? modules.indexOf(nextLesson.module_id) + 1 : modules.length;
     const avg = (f: (s: PStudent) => number) => (p.students.length ? p.students.reduce((a, s) => a + f(s), 0) / p.students.length : 0);
     return {
-      tasks: buildTasks(p, active),
+      tasks: buildTasks(p, active, selectedCohort.end_date ?? null),
       regular,
       doneLessons,
       modules,
