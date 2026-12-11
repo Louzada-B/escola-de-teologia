@@ -74,10 +74,19 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     ]);
 
     const read = new Set((readRes.data || []).map((r) => `${r.source_type}:${r.source_id}`));
-    const visible = (cohortId: string | null) => !cohortId || isStaff || cohortId === selectedCohort?.id;
+    // Item da turma do aluno: sempre aparece. Item para todas as turmas (sem turma):
+    // só se foi publicado depois do início da turma do aluno; sem isso, avisos e
+    // eventos gerais antigos apareciam para cada turma nova durante 45 dias.
+    const turmaStart = selectedCohort?.start_date ? `${selectedCohort.start_date}T00:00:00` : null;
+    const visible = (cohortId: string | null, publishedAt?: string | null) => {
+      if (isStaff) return true;
+      if (cohortId) return cohortId === selectedCohort?.id;
+      if (!turmaStart || !publishedAt) return true;
+      return new Date(publishedAt) >= new Date(turmaStart);
+    };
 
     const ann: InboxItem[] = (annRes.data || [])
-      .filter((a) => visible(a.cohort_id))
+      .filter((a) => visible(a.cohort_id, a.scheduled_at))
       .map((a) => ({
         key: `announcement:${a.id}`,
         id: a.id,
@@ -92,7 +101,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     // Aulas comuns também ficam em calendar_events (com lesson_id); elas já aparecem
     // no Painel e no Calendário, então aqui entram só eventos e aulas especiais.
     const ev: InboxItem[] = (evRes.data || [])
-      .filter((e) => visible(e.cohort_id) && (!e.lesson_id || e.event_type === "aula_especial"))
+      .filter((e) => visible(e.cohort_id, e.created_at) && (!e.lesson_id || e.event_type === "aula_especial"))
       .filter((e) => !e.created_at || new Date(e.created_at) <= now)
       .map((e) => ({
         key: `event:${e.id}`,
@@ -111,7 +120,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
 
     setItems([...ann, ...ev].sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1)).slice(0, 30));
     setLoading(false);
-  }, [user, profile?.role, selectedCohort?.id]);
+  }, [user, profile?.role, selectedCohort?.id, selectedCohort?.start_date]);
 
   useEffect(() => {
     void reload();
