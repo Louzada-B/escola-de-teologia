@@ -159,16 +159,21 @@ export function useStudentPainel() {
       const relevant = lessons.filter(
         (l) => l.event_type === type && l.mandatory_attendance && isDateWithinCohortPeriod(l.scheduled_date, cStart, effectiveCutoffDate),
       );
-      const resolved = relevant.filter((l) => l.scheduled_date !== today || checked.has(l.id));
+      // Mesma regra da gestão: a aula de hoje conta quando o aluno registra ou quando
+      // termina o horário dela (aí, sem registro, vira falta).
+      const nowHm = now.toTimeString().slice(0, 5);
+      const endedToday = (l: Lesson) => (l.end_time || "23:59").slice(0, 5) <= nowHm;
+      const resolved = relevant.filter((l) => l.scheduled_date !== today || checked.has(l.id) || endedToday(l));
       const present = resolved.filter((l) => checked.has(l.id)).length;
       return {
         id: type === "aula" ? "aula" : "especial",
         label,
-        perc: relevant.length === 0 ? null : resolved.length ? Math.round((present / resolved.length) * 100) : 100,
-        qty: relevant.length === 0 ? `Nenhuma ${noun[0]} realizada ainda` : `${present} de ${resolved.length} ${resolved.length === 1 ? noun[0] : noun[1]}`,
+        // Sem nenhuma aula contada ainda, não há percentual (antes mostrava 100% de 0).
+        perc: resolved.length ? Math.round((present / resolved.length) * 100) : null,
+        qty: resolved.length === 0 ? `Nenhuma ${noun[0]} realizada ainda` : `${present} de ${resolved.length} ${resolved.length === 1 ? noun[0] : noun[1]}`,
         help:
           type === "aula"
-            ? "Aulas obrigatórias em que você registrou presença, sobre o total de aulas já realizadas no período. A aula de hoje entra na conta assim que você registra. Para o certificado, o mínimo é 75%."
+            ? "Aulas obrigatórias em que você registrou presença, sobre o total de aulas já realizadas no período. A aula de hoje entra na conta assim que você registra a presença ou quando termina o horário dela. Para o certificado, o mínimo é 75%."
             : "Aulas especiais obrigatórias com presença registrada, sobre as aulas especiais já realizadas no período. Para o certificado, o mínimo é 20%.",
         tone: "navy",
       };
