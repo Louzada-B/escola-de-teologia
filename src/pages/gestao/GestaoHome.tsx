@@ -57,19 +57,7 @@ function buildTasks(p: Painel, active: boolean): Task[] {
     }
     const in14 = new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA");
     const soon = p.lessons.filter((l) => l.event_type === "aula" && l.scheduled_date >= p.today && l.scheduled_date <= in14);
-    const withQuiz = new Set(p.quizzes.map((q) => q.lesson_id));
-    const noQuiz = soon.filter((l) => !withQuiz.has(l.id));
-    if (noQuiz.length) {
-      const l = noQuiz[0];
-      t.push({
-        id: "quiz",
-        n: noQuiz.length,
-        title: noQuiz.length === 1 ? `Aula de ${ddmm(dateOnly(l.scheduled_date))} ainda sem questionário` : `${noQuiz.length} aulas dos próximos 14 dias sem questionário`,
-        meta: noQuiz.length === 1 ? `${l.title} · o questionário abre depois da aula` : noQuiz.map((x) => ddmm(dateOnly(x.scheduled_date))).join(", "),
-        cta: "Criar",
-        to: noQuiz.length === 1 ? `/gestao/questionarios?novo=1&aula=${l.id}` : "/gestao/questionarios",
-      });
-    }
+    // Questionário é opcional (nem toda aula tem): aula sem questionário não vira tarefa.
     const noText = soon.filter((l) => l.required_reading && !p.readingFiles.has(l.id));
     if (noText.length) {
       const l = noText[0];

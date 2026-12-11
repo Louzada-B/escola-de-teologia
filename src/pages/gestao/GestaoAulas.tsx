@@ -74,7 +74,6 @@ const toDraft = (l: Lesson | null): Draft => ({
 function gapsOf(l: Pick<Lesson, "professor_name" | "event_type" | "required_reading" | "lesson_files">) {
   const g: string[] = [];
   if (!l.professor_name?.trim()) g.push("professor");
-  if (l.event_type === "aula" && !l.required_reading?.trim()) g.push("leitura");
   if (l.required_reading?.trim() && !l.lesson_files.some((f) => f.is_reading)) g.push("texto da leitura");
   return g;
 }
@@ -475,7 +474,7 @@ export default function GestaoAulas() {
         })}
         {modules.length === 0 && <p className="m-0 p-4 text-sm text-muted-foreground">Nenhum módulo ainda. Comece criando um.</p>}
       </div>
-      <p className="m-0 px-1 text-[12.5px] leading-normal text-muted-foreground">“Com pendências” mostra aulas sem professor, sem leitura ou com a leitura sem o texto marcado.</p>
+      <p className="m-0 px-1 text-[12.5px] leading-normal text-muted-foreground">“Com pendências” mostra aulas sem professor ou com leitura cadastrada sem o texto marcado. Leitura e questionário são opcionais.</p>
     </nav>
   );
 
