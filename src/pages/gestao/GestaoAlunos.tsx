@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { Copy, Eye, Loader2, MessageCircle, Plus, Search, Send, Upload } from "lucide-react";
@@ -68,7 +69,8 @@ export default function GestaoAlunos() {
   const { startImpersonation } = useImpersonation();
   const [params, setParams] = useSearchParams();
   const superAdmin = profile?.is_super_admin === true;
-  const { data: p, loading, reload } = useGestaoPainel();
+  const { data: p, loading } = useGestaoPainel();
+  const qc = useQueryClient();
   const [status, setStatus] = useState<Status | null>(null);
   const [temps, setTemps] = useState<Map<string, string>>(new Map());
   const [q, setQ] = useState("");
@@ -147,7 +149,10 @@ export default function GestaoAlunos() {
         description: "O aluno recebe a senha provisória e o link de acesso por e-mail." + backNote,
       });
     }
-    await Promise.all([reload(), loadAuth()]);
+    // A lista de alunos da turma vem do cache do menu de turmas; sem invalidar,
+    // o aluno recém-convidado só aparecia depois de recarregar a página.
+    // O painel recarrega sozinho quando a lista muda (chamar reload aqui usaria a lista antiga).
+    await Promise.all([qc.invalidateQueries({ queryKey: ["cohort-students"] }), loadAuth()]);
     return res;
   }
 
