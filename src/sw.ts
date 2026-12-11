@@ -1,9 +1,17 @@
 /// <reference lib="webworker" />
 declare const self: ServiceWorkerGlobalScope;
 
-import { precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { clientsClaim } from 'workbox-core';
 
-// Precache gerado pelo vite-plugin-pwa
+// Versão nova assume na hora, sem esperar o aluno fechar todas as abas e o app
+// instalado. Sem isso, quem tinha o portal aberto ou instalado continuava com
+// a versão antiga em cache depois de uma publicação (visto na virada de 11/12).
+self.skipWaiting();
+clientsClaim();
+
+// Precache gerado pelo vite-plugin-pwa; apaga o cache das versões anteriores.
+cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
 // Handler de push notifications
