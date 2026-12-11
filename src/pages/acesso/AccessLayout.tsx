@@ -224,7 +224,10 @@ export function friendlyError(error: unknown): string {
   const code = String((error as { code?: string })?.code ?? "");
   if (/load failed|failed to fetch|networkerror/i.test(raw)) return "Falha de conexão. Verifique sua internet e tente de novo.";
   if (code === "invalid_credentials" || /invalid login credentials/i.test(raw)) return "E-mail ou senha incorretos. Confira e tente de novo.";
-  if (code === "same_password" || /different from the old password/i.test(raw)) return "Escolha uma senha diferente da provisória.";
+  // O Supabase recusa senha igual à atual. No primeiro acesso a atual é a provisória;
+  // no "esqueci a senha", é a que o aluno já usa. A frase serve aos dois casos.
+  if (code === "same_password" || /different from the old password/i.test(raw))
+    return "Essa já é a sua senha atual. Escolha outra ou, se lembrou dela, volte e entre com ela.";
   if (code === "weak_password" || /password should be/i.test(raw)) return "Essa senha é fraca demais. Use pelo menos 6 caracteres.";
   if (code === "over_email_send_rate_limit" || /rate limit|security purposes/i.test(raw))
     return "Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.";
