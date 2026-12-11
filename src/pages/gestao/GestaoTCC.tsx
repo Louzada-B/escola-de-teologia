@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowUpRight, Bell, Check, FileText, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bell, Check, Download, FileText, Loader2, Upload } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCohort } from "@/contexts/CohortContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,6 +84,19 @@ const titleOf = (fileName: string, student = "") => {
   return t.trim() || fileName;
 };
 const publicUrl = (path: string) => supabase.storage.from("course-files").getPublicUrl(path).data.publicUrl;
+// Baixar com o nome do aluno (TCC_NOME_DO_ALUNO.pdf), como o portal antigo fazia desde 05/12.
+const downloadName = (student: string, file: string) => {
+  const base = student
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toUpperCase();
+  const ext = file.match(/\.([A-Za-z0-9]{1,5})$/)?.[1]?.toLowerCase();
+  return `TCC_${base || "ALUNO"}${ext ? `.${ext}` : ""}`;
+};
+const downloadUrl = (path: string, name: string) =>
+  supabase.storage.from("course-files").getPublicUrl(path, { download: name }).data.publicUrl;
 
 export default function GestaoTCC() {
   const { user } = useAuth();
@@ -522,6 +535,12 @@ export default function GestaoTCC() {
                       className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-input bg-card px-3 text-[13px] text-ink-2 hover:bg-secondary"
                     >
                       Abrir <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                    <a
+                      href={downloadUrl(sel.file_path, downloadName(nameOf(sel.user_id), sel.file_name || sel.file_path))}
+                      className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-input bg-card px-3 text-[13px] text-ink-2 hover:bg-secondary"
+                    >
+                      Baixar <Download className="h-3.5 w-3.5" />
                     </a>
                   </div>
 
